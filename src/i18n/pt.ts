@@ -46,6 +46,7 @@ export const pt: Dictionary = {
     joelhada: "golpe curto e direto com o joelho",
     bencao: "empurrão reto com a sola do pé",
     ponteira: "chute frontal seco com a ponta do pé",
+    queixada: "arco de dentro para fora com a perna estendida",
     esquiva: "desce sobre a perna da frente, a de trás desliza para o lado",
     cocorinha: "agachamento compacto protegendo o rosto",
   },
