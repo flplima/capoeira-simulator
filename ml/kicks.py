@@ -36,6 +36,14 @@ KICKS = ["martelo", "bencao", "meia-lua-de-frente", "queixada", "ponteira", "joe
 SLOW = 1.4
 # How long the kicking foot stays pinned to the back corner at each end (s), and the blend in/out of that pin.
 PINNED, RELEASE = 0.05, 0.35
+OFF_FLOOR = 0.15  # m: a video clip's kicking foot this high, heel and toe on average, has left the floor
+# A video kick starts and lands with the feet side by side, not one behind. Its foot leaves the back corner
+# VIDEO_LEAVES s before the clip's lifts, to come beside the other first: swept from behind straight into the
+# chamber, the leg gives the body three times the video's spin about the vertical, more than one foot's friction
+# can stop. And it is back on the corner VIDEO_LANDS s after the clip's lands, the time the step back takes.
+# The pose is the base's while the foot is on its corner and the clip's while it is in the air: the clip's wide
+# stance on the triangle's feet bows the trunk 60° and rolls the support foot onto its edge.
+VIDEO_LEAVES, VIDEO_LANDS = 0.5, 0.1
 # A support foot that turns under the weight (the martelo's pivot) does it on its ball: the body can't turn a
 # flat foot, it drags all four corners. Its heel starts to rise once the foot has turned PIVOT_TURN[0] and is
 # PIVOT_HEEL off the floor from PIVOT_TURN[1] on, and the weight rests BALL of the way from the foot's middle to
@@ -54,12 +62,11 @@ GINGA_TEMPO = 2  # index into the reference tempos (96 bpm)
 # base pose (0.4 is a knee lift with a low kick, 1.0 the full kick). Each size
 # gets its own balance solve.
 AMPLITUDES = [0.4, 0.6, 0.8, 1.0]
-# Kicks taken from a video instead of the keyframes: per leg, the clip plant_clip.py wrote, cut from just before
-# the chamber through the landing to the frame the body stands settled again (clip_score.py finds those frames; a
-# slow-motion replay goes through clip_speed.py first). The clip that stopped at the re-chamber, knee folded
-# highest, and melted into the base from there left the body falling 0.3–1.2 s after the kick. Both legs are
-# resampled to one length, because a move has one duration. The first and last pose are held FROM_GINGA longer at
-# each end: the blend from the base, and the kicking foot leaving its corner, happen there.
+# Kicks taken from a video instead of the keyframes: per leg, the clip plant_clip.py wrote, cut from the stand
+# before the kick (both feet down, the hips not yet turned) through the landing (clip_score.py finds those frames;
+# a slow-motion replay goes through clip_speed.py first). A clip that starts in the chamber or stops at the
+# re-chamber leaves the turn of the hips to the blend with the base, which asks for a quarter turn on one foot
+# in 0.4 s. Both legs are resampled to one length, because a move has one duration.
 VIDEO_KICKS = {"martelo": {"r": "data/martelo_r_ref_real.npz", "l": "data/martelo_l_ref_mirror.npz"}}
 
 
@@ -89,28 +96,35 @@ def to_model(frame: dict[str, float]) -> np.ndarray:
     return q
 
 
-def from_video(path: str, frames: int, base: np.ndarray) -> np.ndarray:
-    """A planted video clip's poses resampled to `frames`, turned and moved so they begin where base is, with the
-    first and last pose held FROM_GINGA longer."""
+def from_video(path: str, frames: int, base: np.ndarray, kick: str) -> tuple[np.ndarray, int, int]:
+    """A planted video clip's poses resampled to `frames`, turned and moved so they begin where base is, and cut
+    where its kicking foot is back on the corner, the first pose held longer where the foot needs the time to
+    leave its corner; and the frames between which that foot is off the floor."""
     clip = np.load(path)
     at = np.linspace(0, len(clip["qpos"]) - 1, frames)
     qpos = np.stack([np.interp(at, np.arange(len(clip["qpos"])), channel) for channel in clip["qpos"].T], axis=1)
     qpos[:, 3:7] /= np.linalg.norm(qpos[:, 3:7], axis=1, keepdims=True)
-    pad = int(round(FROM_GINGA * float(clip["fps"])))
-    qpos = qpos[[0] * pad + list(range(frames)) + [frames - 1] * pad]
     turn = yaw_of(base[3:7]) - yaw_of(qpos[0, 3:7])
     c, s = np.cos(turn), np.sin(turn)
     x, z = qpos[:, 0] - qpos[0, 0], qpos[:, 2] - qpos[0, 2]
     qpos[:, 0], qpos[:, 2] = base[0] + c * x + s * z, base[2] - s * x + c * z
     spin = np.array([np.cos(turn / 2), 0.0, np.sin(turn / 2), 0.0])
     qpos[:, 3:7] = [quat_mul(spin, q) for q in qpos[:, 3:7]]
-    return qpos
+    height = []
+    for q in qpos:
+        d.qpos[:] = q
+        mujoco.mj_kinematics(m, d)
+        height.append(d.site_xpos[SOLE[kick]][:, 1].mean())
+    up = np.flatnonzero(np.array(height) > OFF_FLOOR)
+    ahead = lambda seconds: int(np.ceil(seconds * float(clip["fps"]) / SLOW))
+    lifts, down = int(up[0]), int(up[-1]) + 1
+    held = max(ahead(VIDEO_LEAVES) - lifts, 0)
+    return qpos[[0] * held + list(range(down + ahead(VIDEO_LANDS) + 1))], lifts + held, down + held
 
 
-def pin_weight(t: float, duration: float) -> float:
-    """1 while the kicking foot should sit on the back corner (start and end), 0 in the air."""
-    edge = min(t, duration - t)
-    return float(np.clip(1 - (edge - SHIFT - PINNED) / RELEASE, 0, 1))
+def pin_weight(t: float, leaves: float, lands: float) -> float:
+    """1 while the kicking foot should sit on the back corner (until it leaves, and from when it lands), 0 in the air."""
+    return float(np.clip(1 - min(t - leaves, lands - t) / RELEASE, 0, 1))
 
 
 def heading(sites: np.ndarray) -> float:
@@ -144,8 +158,9 @@ def balance_path(start: np.ndarray, end: np.ndarray, lifted: np.ndarray, support
     return np.linalg.solve(system, rhs)
 
 
-def plant(qpos: np.ndarray, kick: str, duration: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Place the kick on the triangle; returns qpos, the feet's floor targets and which targets apply."""
+def plant(qpos: np.ndarray, kick: str, duration: float, leaves: float, lands: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Place the kick on the triangle, its foot leaving the back corner at `leaves` s and back on it at `lands`;
+    returns qpos, the feet's floor targets and which targets apply."""
     support = "l" if kick == "r" else "r"
     corners = {"l": TRIANGLE[0], "r": TRIANGLE[1]}
     fps = (len(qpos) - 1) / duration
@@ -161,7 +176,7 @@ def plant(qpos: np.ndarray, kick: str, duration: float) -> tuple[np.ndarray, np.
     mujoco.mj_kinematics(m, d)
     mujoco.mj_comPos(m, d)
     end = d.subtree_com[1][[0, 2]].copy()
-    weights_in_time = [pin_weight(k / fps, duration) for k in range(len(qpos))]
+    weights_in_time = [pin_weight(k / fps, leaves, lands) for k in range(len(qpos))]
     lifted = np.array(weights_in_time) < 0.99
     posed, planted = [], []
     for q, w in zip(qpos, weights_in_time):
@@ -223,8 +238,9 @@ def main() -> None:
             # Start and end in the ginga's base with this leg back: phase 0 (right) or 0.5 (left).
             base = ginga[GINGA_TEMPO][0 if side == "r" else len(ginga[GINGA_TEMPO]) // 2]
             if name in VIDEO_KICKS:
-                keyframed, full_turn = from_video(VIDEO_KICKS[name][side], frames, base), False
+                (keyframed, up, down), full_turn = from_video(VIDEO_KICKS[name][side], frames, base, side), False
                 length = (len(keyframed) - 1) / clips["fps"]
+                air = up / clips["fps"] - VIDEO_LEAVES / SLOW, down / clips["fps"] + VIDEO_LANDS / SLOW
             else:
                 raw_frames = [dict(zip(channels, f)) for f in clip["frames"][side]]
                 keyframed = np.array([to_model(f) for f in raw_frames])
@@ -235,7 +251,10 @@ def main() -> None:
                 qpos = keyframed.copy()
                 for k, q in enumerate(qpos):
                     t = k / clips["fps"]
-                    edge = smoothstep(min(t, length - t) / FROM_GINGA)
+                    if name in VIDEO_KICKS:
+                        edge = smoothstep(min(t - air[0], air[1] - t) * SLOW / RELEASE)
+                    else:
+                        edge = smoothstep(min(t, length - t) / FROM_GINGA)
                     s = edge * eff_amp
                     if full_turn:
                         # A 360° turn (meia-lua-de-compasso) must complete its circle at every curriculum size
@@ -254,7 +273,10 @@ def main() -> None:
                 end_hold = np.repeat(qpos[-1:], len(hold), axis=0)
                 qpos = np.concatenate([hold, qpos, end_hold])
                 duration = (len(qpos) - 1) * SLOW / clips["fps"]
-                qpos, feet, mask = plant(qpos, side, duration)
+                leaves, lands = SHIFT + PINNED, duration - SHIFT - PINNED
+                if name in VIDEO_KICKS:
+                    leaves, lands = (len(hold) * SLOW / clips["fps"] + t * SLOW for t in air)
+                qpos, feet, mask = plant(qpos, side, duration, leaves, lands)
                 qpos = fix_arms(qpos, periodic=False)
                 out[f"{name}_{side}_{level}_qpos"] = qpos
                 out[f"{name}_{side}_{level}_feet"] = feet

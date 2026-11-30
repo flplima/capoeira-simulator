@@ -104,10 +104,10 @@ uv run modal run hmr_modal.py::batch --jobs data/youtube/segments.json --out dat
 uv run python clip_score.py data/hmr/*.npz --json data/hmr/moves.json
 uv run python clip_speed.py data/hmr/ZCLVQIfaPHE_6.8s.npz 4 13.0 41.0 data/martelo_real.npz    # o replay em câmera lenta no tempo real
 uv run python retarget.py data/martelo_real.npz 13.0 19.97 data/martelo_fit_real.npz           # martelo, Capoeira Nantes
-uv run python plant_clip.py data/martelo_real.npz data/martelo_fit_real.npz 13.7 15.1 data/martelo_r_ref_real.npz  # do golpe ao pouso, pés plantados, peso sobre o apoio
+uv run python plant_clip.py data/martelo_real.npz data/martelo_fit_real.npz 13.1 15.1 data/martelo_r_ref_real.npz  # da base antes do golpe ao pouso, pés plantados, peso sobre o apoio
 uv run python clip_mirror.py data/martelo_real.npz data/martelo_real_mirror.npz             # a outra perna, espelhada (o vídeo só mostra uma bem)
 uv run python retarget.py data/martelo_real_mirror.npz 13.0 19.97 data/martelo_fit_real_mirror.npz
-uv run python plant_clip.py data/martelo_real_mirror.npz data/martelo_fit_real_mirror.npz 13.7 15.1 data/martelo_l_ref_mirror.npz
+uv run python plant_clip.py data/martelo_real_mirror.npz data/martelo_fit_real_mirror.npz 13.1 15.1 data/martelo_l_ref_mirror.npz
 # no Linux sem tela, o viz.py precisa de MUJOCO_GL=egl
 uv run modal run --detach modal_train.py --no-wait --skill ginga --minutes 180 --out runs/ginga_tempo --init runs/ginga_tri/last.pt --log-std -2.0
 uv run modal run modal_train.py::fetch --run ginga_tempo                    # traz best.pt, last.pt e log.jsonl para runs/
