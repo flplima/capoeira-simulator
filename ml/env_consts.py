@@ -92,6 +92,9 @@ STRONG_ARMS = {"shoulder": (300.0, 100.0), "elbow": (250.0, 80.0)}
 # hips WAIT_FROM (m) off the reference's to MIN_PACE of it at WAIT_FROM + WAIT_SPAN — getting up from the floor
 # is done at the body's own pace, not the clip's.
 WAIT_FROM, WAIT_SPAN, MIN_PACE = 0.15, 0.3, 0.2
+# m: the hips this far from the reference's and the episode ends, in the ginga and during a move. A move's limit is
+# wide because the app never stops one for being off its line: the body has to learn to land from there.
+OFF_LINE, MOVE_OFF_LINE = 0.5, 1.2
 LOST = 0.6  # m: on the floor, this far from the way up and the body is lost (only after landing)
 STUCK = 1.0  # s: after landing, the way up waiting at its slowest this long and the body is stuck on the floor
 # Fall curriculum (skill "recover"): a recorded fall starts with its velocity scaled to one of these; each

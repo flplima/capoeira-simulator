@@ -24,6 +24,8 @@ from env_consts import (
     MIN_BPM,
     MIN_PACE,
     MOVE_EPISODE_TAIL,
+    MOVE_OFF_LINE,
+    OFF_LINE,
     PIVOT_WEIGHT,
     RECOVER_TAIL,
     STRIKE_WEIGHT,
@@ -268,7 +270,7 @@ class MjxStep:
         low = (~is_rec_now) & low_normal
 
         landed = is_rec_now & (new_rec_t >= FALL_TIME)
-        drifted = jnp.where(is_rec_now, landed & (drift > LOST), drift > 0.5)
+        drifted = jnp.where(is_rec_now, landed & (drift > LOST), drift > jnp.where(in_move, MOVE_OFF_LINE, OFF_LINE))
         new_stuck_t = jnp.where(landed & (pace <= MIN_PACE + 1e-5), state.stuck_t + self.control_dt, 0.0)
         stuck = is_rec_now & (new_stuck_t >= STUCK)
         dive = is_rec_now & (new_rec_t < FALL_TIME + DIVE_UNTIL) & (head_y < ref_head_y - DIVE)

@@ -44,7 +44,9 @@ from env_consts import (
     MIN_BPM,
     MIN_PACE,
     MOVE_EPISODE_TAIL,
+    MOVE_OFF_LINE,
     NEVER_CONTACT,
+    OFF_LINE,
     RECOVER_TAIL,
     SIGMA_INIT,
     SIGMA_ROWS,
@@ -54,11 +56,11 @@ from env_consts import (
     TEMPO_CHANGE_EVERY,
     TEMPO_SKEW,
     TERMS,
-    practice_moves,
     TROUBLE_DROP,
     TROUBLE_TILT,
     WAIT_FROM,
     WAIT_SPAN,
+    practice_moves,
     tempo_input,
 )
 from env_math import quat_matrix, yaw_matrix, yaw_of
@@ -313,7 +315,7 @@ class GingaEnv(EpisodeReset, RewardTerms, gym.Env):
             dive = self.choreo.recover["t"] < FALL_TIME + DIVE_UNTIL and self.d.xpos[head][1] < self.ref_data.xpos[head][1] - DIVE
         else:
             low = self.low(self.ref_data)
-            drifted = drift > 0.5
+            drifted = drift > (OFF_LINE if self.choreo.move is None else MOVE_OFF_LINE)
         terminated = bool(bad_contact or low or drifted or stuck or dive)
         end = "contact" if bad_contact else "low" if low else "drift" if drifted else "stuck" if stuck else "dive" if dive else "time"
         if was_recovering and self.choreo.recover is None:

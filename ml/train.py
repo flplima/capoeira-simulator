@@ -90,7 +90,8 @@ def warm_start(agent: Agent, norm: "RunningNorm", path: str, log_std: float) -> 
     state["log_std"] = torch.full_like(state["log_std"], log_std)
     agent.load_state_dict(state)
     norm.mean[:old], norm.var[:old] = checkpoint["mean"], checkpoint["var"]
-    norm.count = 1e4
+    # Heavy enough that a dozen CPU environments' first rollouts do not move what the policy was trained to see.
+    norm.count = 1e7
 
 
 def main() -> None:
