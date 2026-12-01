@@ -30,7 +30,7 @@ pontos 3D
    ▼
 ciclos de referência (60, 78, 96, 114 e 130 bpm; um ciclo = um compasso de 4 tempos)
    +
-golpes (kicks.py): os quadros-chave do app (o martelo, de um vídeo), cada
+golpes (kicks.py): os quadros-chave do app (o martelo, de um vídeo: video_kick.py), cada
    perna, plantados no triângulo por IK; esquivas (esquiva.py), do mesmo jeito
    +
 chão (floor.py): queda de quatro e negativa — a pose de pouso e o caminho de
