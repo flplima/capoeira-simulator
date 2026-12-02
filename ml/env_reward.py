@@ -4,7 +4,7 @@ strike and pivot of a kick and the soft landing of a fall."""
 import mujoco
 import numpy as np
 
-from env_consts import EFFECTORS, FALL_TIME, HEAD_ABOVE, KICK_MOVES, MOVES, PIVOT_WEIGHT, STRIKE_WEIGHT, TERMS
+from env_consts import EFFECTORS, FALL_TIME, HEAD_ABOVE, HOME_SIGMA, HOME_WEIGHT, KICK_MOVES, MOVES, PIVOT_WEIGHT, STRIKE_WEIGHT, TERMS
 from env_math import quat_angle
 
 
@@ -54,6 +54,10 @@ class RewardTerms:
             reward = (1 - STRIKE_WEIGHT - PIVOT_WEIGHT) * reward + STRIKE_WEIGHT * parts["strike"] + PIVOT_WEIGHT * parts["pivot"]
         else:
             parts["strike"] = parts["pivot"] = 0.0  # logged as their means while kicking
+        off = self.choreo.landed_off
+        parts["home"], parts["homes"] = (off, 1.0) if off is not None else (0.0, 0.0)  # logged: m off per kick end
+        if off is not None:
+            reward += HOME_WEIGHT * np.exp(-((off / HOME_SIGMA) ** 2))
         if r is not None and r["t"] < FALL_TIME + 0.3:
             # Going down softly: hips, chest and head lowered, not dropped, and angular velocity damped.
             speed = np.zeros(6)

@@ -14,6 +14,8 @@ from env_consts import (
     FALL_TIME,
     FRAME_SKIP,
     HEAD_ABOVE,
+    HOME_SIGMA,
+    HOME_WEIGHT,
     KICK_EVERY,
     KICK_SETTLE,
     LOST,
@@ -135,6 +137,8 @@ class MjxStep:
             jnp.where(kick_done, reanchored_frame, state.frame),
         )
         move_id = jnp.where(kick_done, -1, state.move_id)
+        home_now = kick_done & (safe_move < self.num_kicks)
+        landed_off = jnp.linalg.norm(reanchored_frame[:2] - state.frame[:2])
         kick_t = jnp.where(was_kicking & (~kick_done), new_kick_t, state.kick_t)
 
         # Advance plain ginga & check pending move entry
@@ -245,6 +249,8 @@ class MjxStep:
             (1.0 - STRIKE_WEIGHT - PIVOT_WEIGHT) * base_reward + STRIKE_WEIGHT * r_strike + PIVOT_WEIGHT * r_pivot,
             base_reward,
         )
+
+        reward = reward + jnp.where(home_now, HOME_WEIGHT * jnp.exp(-((landed_off / HOME_SIGMA) ** 2)), 0.0)
 
         # Recovery soft-landing & head-above-hips reward
         in_soft_window = (recover_id >= 0) & (new_rec_t < FALL_TIME + 0.3)
@@ -382,6 +388,8 @@ class MjxStep:
             "err": err,
             "strike": r_strike,
             "pivot": r_pivot,
+            "home": jnp.where(home_now, landed_off, 0.0),
+            "homes": home_now.astype(jnp.float32),
             "down": is_rec_now.astype(jnp.float32),
             "up": (after_recover >= 0.0).astype(jnp.float32),
             "end": end_code,

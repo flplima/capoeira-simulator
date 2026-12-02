@@ -25,6 +25,9 @@ STRIKE_WEIGHT = 0.15
 # as high (a martelo turns on the ball, heel 7 cm up) and its ball where the reference's is. Without the heel and
 # the ball the body turned its foot flat and slid it 0.3–0.7 m a kick.
 PIVOT_WEIGHT = 0.2
+# Paid once as a kick ends, for the feet landing back where the ginga had them. The ginga's triangle moves under
+# the feet when a kick ends (reanchor), so a martelo landing 0.3 m off each time walked 6.6 m in 3 minutes.
+HOME_WEIGHT, HOME_SIGMA = 10.0, 0.15  # reward, m
 # Every tracking term scores exp(-error²/σ), and σ is a tolerance the training sets itself: the running mean of
 # that term's error, only ever tightened (KungfuBot, Xie et al. 2025). At first everything is loose; as the body
 # gets closer the tolerance follows it down, and an error it never closes — a reference that is itself an

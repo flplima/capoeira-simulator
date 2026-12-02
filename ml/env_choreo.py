@@ -3,7 +3,7 @@
 import numpy as np
 
 from env_clips import Floor, Kicks, Reference
-from env_consts import ANCHOR_LIMIT, BENT, BLEND_IN, BLEND_OUT, EXTRA_MOVES, FALL_TIME, GRAVITY
+from env_consts import ANCHOR_LIMIT, BENT, BLEND_IN, BLEND_OUT, EXTRA_MOVES, FALL_TIME, GRAVITY, KICK_MOVES
 from env_math import nlerp, place_pose, place_xz, smoothstep, unplace_xz, yaw_of
 
 
@@ -31,6 +31,7 @@ class Choreography:
         self.move: str | None = None  # kick being played
         self.side = "r"
         self.kick_t = 0.0
+        self.landed_off: float | None = None  # m the triangle moved as the last step's kick ended (reward "home")
         self.since_move = np.inf
         self.pending: tuple[str, str, float] | None = None  # (move, side, entry phase)
         self.anchor = np.zeros(2)  # xz shift of the kick reference (see above)
@@ -165,6 +166,7 @@ class Choreography:
         return q, gv + (kv - gv) * b, gf + (kf - gf) * b, np.where(b < 1, 1.0, mask)
 
     def advance(self, dt: float) -> None:
+        self.landed_off = None
         if self.recover is not None:
             self.since_move += dt
             r = self.recover
@@ -180,7 +182,10 @@ class Choreography:
             self.kick_t += dt
             if self.kick_t >= self.kicks.duration(self.move):
                 if self.feet_now is not None:
-                    self.frame = self.reanchor()
+                    frame = self.reanchor()
+                    if self.move in KICK_MOVES:
+                        self.landed_off = float(np.linalg.norm(frame[:2] - self.frame[:2]))
+                    self.frame = frame
                 self.move = None
             return
         self.since_move += dt

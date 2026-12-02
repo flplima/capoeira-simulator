@@ -167,7 +167,7 @@ def main() -> None:
             buf_rew[t] = reward
             buf_done[t] = terminated | truncated
             buf_boot[t] = 0
-            for key in ("pose", "vel", "ee", "root", "feet", "kicking", "strike", "pivot", "size", "down", "up"):
+            for key in ("pose", "vel", "ee", "root", "feet", "kicking", "strike", "pivot", "size", "down", "up", "home", "homes"):
                 if key in info:
                     parts_sum[key] = parts_sum.get(key, 0) + float(np.mean(info[key]))
             # Each term's error per tolerance row (the ginga's frames, each move's on each leg; a kick's own terms
@@ -237,6 +237,9 @@ def main() -> None:
             # The kick's own scores, over the time spent kicking (they are 0 the rest of the time).
             if key in stats:
                 stats[key] = round(parts_sum[key] / parts_sum["kicking"], 3) if parts_sum.get("kicking") else None
+        if "home" in stats:
+            stats["home"] = round(parts_sum["home"] / parts_sum["homes"], 3) if parts_sum.get("homes") else None
+            del stats["homes"]
         stats.update(ends_stats(finished[-200:]))
         stats["tol"] = tolerance_stats(sigma)
         print(json.dumps(stats), flush=True)
