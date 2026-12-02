@@ -12,8 +12,6 @@ first part: it runs the same simulation as the browser, without drawing it.
 
 Trained, but out until they pass that bar:
 
-- **Martelo** (the one learned from video): 134 of 180. It falls on the
-  landing about one time in four.
 - **Esquiva baixa** 146 and **troca de base** 142, of 180.
 - **Meia-lua de compasso**: it stands 173 of 180 times, but it is not a
   compasso yet. No hands on the floor, no spin.

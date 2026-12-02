@@ -46,6 +46,7 @@ export const en = {
     bencao: "straight push with the sole of the foot",
     ponteira: "front snap kick with the ball of the foot",
     queixada: "inside-out arc with the leg extended",
+    martelo: "the knee rises, the instep whips round at head height",
     esquiva: "drops over the front leg, the back leg slides out to the side",
     cocorinha: "compact squat protecting the face",
   },

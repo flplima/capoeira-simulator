@@ -1,6 +1,7 @@
 """Learn when and with which leg to answer a kick request, from simulated trials.
 
     uv run python choose.py runs/expert_ginga/last.pt --kicks runs/expert_kicks/last.pt   # → data/choices.json
+    uv run python choose.py ... --only martelo --legs martelo:l:110   # one move, left leg only from 110 bpm
 
 A kick can start from the base with either leg back, a little before or
 after the exact base (ENTRY_WINDOW). Which start is best depends on where in
@@ -36,9 +37,14 @@ def main() -> None:
     parser.add_argument("--esquiva", help="esquiva network")
     parser.add_argument("--out", default="data/choices.json")
     parser.add_argument("--size", type=int, help="kick size level (kicks.py AMPLITUDES index; default the full kick)")
+    parser.add_argument("--only", help="comma-separated moves to choose for; the others keep their choices")
+    parser.add_argument("--legs", action="append", default=[], help="move:side:bpm, that move kicks only with that leg from that tempo up (e.g. martelo:l:110)")
     args = parser.parse_args()
     brain = Brain(args.checkpoint, args.kicks, esquiva=args.esquiva)
     moves = (KICK_MOVES if args.kicks else []) + (DODGES if args.esquiva else [])
+    if args.only:
+        moves = [move for move in moves if move in args.only.split(",")]
+    legs = {move: (side, float(bpm)) for move, side, bpm in (rule.split(":") for rule in args.legs)}
     env = GingaEnv(max_seconds=1e9, seed=0)
     m, d = env.m, env.d
     if args.size is not None:
@@ -71,7 +77,8 @@ def main() -> None:
                 saved = (d.qpos.copy(), d.qvel.copy(), d.act.copy(), d.time)
                 since = brain.since_kick
                 best = None
-                for side in "lr":
+                side_only, from_bpm = legs.get(move, ("lr", np.inf))
+                for side in side_only if bpm >= from_bpm else "lr":
                     for offset in OFFSETS:
                         d.qpos[:], d.qvel[:], d.act[:] = saved[0], saved[1], saved[2]
                         d.time = saved[3]

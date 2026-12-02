@@ -47,6 +47,7 @@ export const pt: Dictionary = {
     bencao: "empurrão reto com a sola do pé",
     ponteira: "chute frontal seco com a ponta do pé",
     queixada: "arco de dentro para fora com a perna estendida",
+    martelo: "o joelho sobe e o peito do pé chicoteia na altura da cabeça",
     esquiva: "desce sobre a perna da frente, a de trás desliza para o lado",
     cocorinha: "agachamento compacto protegendo o rosto",
   },

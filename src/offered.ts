@@ -13,6 +13,7 @@ export const OFFERED = [
   { kind: "move", id: "bencao", topic: "bencao" },
   { kind: "move", id: "ponteira", topic: "ponteira" },
   { kind: "move", id: "queixada", topic: "queixada" },
+  { kind: "move", id: "martelo", topic: "martelo" },
   { kind: "move", id: "esquiva", topic: "esquiva-lateral" },
   { kind: "move", id: "cocorinha", topic: "cocorinha" },
   { kind: "maneuver", id: "giro-de-base", topic: "giro-de-base" },
