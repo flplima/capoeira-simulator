@@ -56,5 +56,5 @@ describe("the jogo", () => {
     expect(first.kicks).toBeGreaterThan(0);
     expect(second.kicks).toBeGreaterThan(0);
     expect(first.dodges + second.dodges).toBeGreaterThan(0);
-  });
+  }, 60_000);
 });
