@@ -138,7 +138,8 @@ export interface Rig {
   effectors: Record<EffectorName, Effector>;
 }
 
-export function buildRig(): Rig {
+/** paint: colours that differ from the PALETTE (the second player's corda). */
+export function buildRig(paint: Partial<typeof PALETTE> = {}): Rig {
   const bones = {} as Record<BoneName, Bone>;
   for (const [name, parent, offset] of BONES) {
     const bone = new Bone();
@@ -165,7 +166,7 @@ export function buildRig(): Rig {
     const colors = new Float32Array(count * 3);
     const skinIndex = new Uint16Array(count * 4);
     const skinWeight = new Float32Array(count * 4);
-    color.set(PALETTE[part.paint]);
+    color.set(paint[part.paint] ?? PALETTE[part.paint]);
     const index = boneIndex.get(part.bone)!;
     for (let v = 0; v < count; v++) {
       colors.set([color.r, color.g, color.b], v * 3);

@@ -4,7 +4,7 @@ import { quatMatrix, yawOf } from "./math";
 import { EXTRA_MOVES } from "./types";
 import type { LiveGinga } from "./simulation";
 
-const tempoInput = (bpm: number) => (bpm - 95) / 35;
+export const tempoInput = (bpm: number) => (bpm - 95) / 35;
 
 export function features(g: LiveGinga): number[] {
   const r = g.recover;

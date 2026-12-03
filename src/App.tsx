@@ -19,6 +19,7 @@ const KEYS: Record<string, EventFromLogic<typeof capoeiraMachine>> = {
   " ": { type: "TOGGLE_PLAY" },
   ".": { type: "STEP" },
   m: { type: "TOGGLE_MUSIC" },
+  j: { type: "TOGGLE_JOGO" },
   "-": { type: "SLOWER" },
   "=": { type: "FASTER" },
   "+": { type: "FASTER" },
@@ -29,6 +30,10 @@ function useKeyboard(playback: Playback) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const lower = e.key.toLowerCase();
+      const event = KEYS[e.key.length === 1 ? lower : e.key];
+      // In a jogo the two players choose their own moves and steps: only the app's keys act.
+      if (playback.jogo && !event) return;
       const playing = actor.getSnapshot().matches("playing");
       // Number keys ask for what the app offers, in the order of the buttons.
       const offered = offeredForKey(e.key);
@@ -36,7 +41,6 @@ function useKeyboard(playback: Playback) {
         if (playback.sim && ask(playback.sim, offered)) actor.send({ type: "SHOW", topic: offered.topic });
         return;
       }
-      const lower = e.key.toLowerCase();
       if (lower === "o") {
         playback.sim?.toggleOrbit();
         return;
@@ -65,7 +69,6 @@ function useKeyboard(playback: Playback) {
         playback.sim?.setNav({ turn: -1 });
         return;
       }
-      const event = KEYS[e.key.length === 1 ? lower : e.key];
       if (!event) return;
       // Space would otherwise press the focused button too.
       e.preventDefault();
@@ -98,6 +101,7 @@ function Shell() {
   // The info panel starts open beside the stage on a laptop, closed on a phone where it covers the controls.
   const [infoOpen, setInfoOpen] = useState(() => !window.matchMedia(COMPACT_LAYOUT).matches);
   const lang = useLang();
+  const jogo = CapoeiraContext.useSelector((s) => s.context.jogo);
   useKeyboard(playback);
   useBerimbau();
   useEffect(() => {
@@ -129,8 +133,13 @@ function Shell() {
       <div className="dock">
         <Controls playback={playback} />
         <p className="keys">
-          <kbd>{t("keySpace")}</kbd> {t("keyPlay")} · <kbd>1</kbd>–<kbd>{OFFERED.length}</kbd> {t("keyMoves")} · <kbd>WASD</kbd>/<kbd>Q</kbd><kbd>R</kbd> {t("keyWalk")} ·{" "}
-          <kbd>O</kbd> {t("keyOrbit")} · <kbd>M</kbd> {t("keyBerimbau")}
+          <kbd>{t("keySpace")}</kbd> {t("keyPlay")} · <kbd>J</kbd> {t("keyJogo")} ·{" "}
+          {!jogo && (
+            <>
+              <kbd>1</kbd>–<kbd>{OFFERED.length}</kbd> {t("keyMoves")} · <kbd>WASD</kbd>/<kbd>Q</kbd><kbd>R</kbd> {t("keyWalk")} · <kbd>O</kbd> {t("keyOrbit")} ·{" "}
+            </>
+          )}
+          <kbd>M</kbd> {t("keyBerimbau")}
         </p>
       </div>
     </div>

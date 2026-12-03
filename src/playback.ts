@@ -1,3 +1,4 @@
+import type { Jogo } from "./sim/jogo";
 import type { LiveGinga } from "./sim/simulation";
 
 /** What the live simulation is doing, for the UI: loading, failed to load, gingando, waiting to kick, kicking, down. */
@@ -7,6 +8,7 @@ export type LiveMode = "loading" | "failed" | "ginga" | "waiting" | "kick" | "do
 export class Playback {
   private live: LiveGinga | null = null;
   private failure: string | null = null;
+  private game: Jogo | null = null;
   private listeners = new Set<() => void>();
   private unsubscribe: (() => void) | null = null;
 
@@ -18,6 +20,16 @@ export class Playback {
     this.unsubscribe?.();
     this.live = live;
     this.unsubscribe = live ? live.subscribe(() => this.emit()) : null;
+    this.emit();
+  }
+
+  /** The jogo under way: a second body in the roda, and the two players. */
+  get jogo() {
+    return this.game;
+  }
+
+  set jogo(jogo: Jogo | null) {
+    this.game = jogo;
     this.emit();
   }
 

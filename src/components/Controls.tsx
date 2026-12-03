@@ -39,6 +39,7 @@ export function Controls({ playback }: { playback: Playback }) {
   // A move can be asked for while the body is gingando; the buttons wait for it to come back to the ginga.
   const ready = live === "ginga" && playing;
   const music = CapoeiraContext.useSelector((s) => s.context.music);
+  const jogo = CapoeiraContext.useSelector((s) => s.context.jogo);
   const toqueId = CapoeiraContext.useSelector((s) => s.context.toque);
   const bpm = CapoeiraContext.useSelector((s) => s.context.bpm);
   const toque = TOQUES.find((q) => q.id === toqueId) ?? DEFAULT_TOQUE;
@@ -75,6 +76,19 @@ export function Controls({ playback }: { playback: Playback }) {
         >
           {t("berimbauToggle")}
         </button>
+        <div className="segmented" role="group" aria-label={t("playersGroup")}>
+          {[false, true].map((two) => (
+            <button
+              key={String(two)}
+              aria-pressed={jogo === two}
+              disabled={!playback.sim}
+              onClick={() => jogo !== two && send({ type: "TOGGLE_JOGO" })}
+              title={t(two ? "jogoTitle" : "soloTitle")}
+            >
+              {t(two ? "jogoToggle" : "soloToggle")}
+            </button>
+          ))}
+        </div>
         <label className="select toque" title={dict().toqueDescriptions[toque.id]}>
           <span className="sr-only">{t("toque")}</span>
           <select value={toque.id} onChange={(e) => send({ type: "SET_TOQUE", id: e.target.value })}>
@@ -97,11 +111,13 @@ export function Controls({ playback }: { playback: Playback }) {
           </button>
         </div>
       </div>
-      <div className="moves" role="group" aria-label={t("movesGroup")}>
-        {OFFERED.map((offered, i) => (
-          <OfferButton key={offered.id} {...{ playback, offered, ready, number: i + 1 }} />
-        ))}
-      </div>
+      {!jogo && (
+        <div className="moves" role="group" aria-label={t("movesGroup")}>
+          {OFFERED.map((offered, i) => (
+            <OfferButton key={offered.id} {...{ playback, offered, ready, number: i + 1 }} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

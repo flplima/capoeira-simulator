@@ -21,6 +21,8 @@ interface Context {
   bpm: number;
   /** Whether the berimbau is sounding. */
   music: boolean;
+  /** Whether two players play each other on their own (the jogo), or one body does what the buttons ask. */
+  jogo: boolean;
 }
 
 type Event =
@@ -32,7 +34,8 @@ type Event =
   | { type: "SHOW"; topic: Topic }
   | { type: "SET_TOQUE"; id: string }
   | { type: "SET_BPM"; bpm: number }
-  | { type: "TOGGLE_MUSIC" };
+  | { type: "TOGGLE_MUSIC" }
+  | { type: "TOGGLE_JOGO" };
 
 /** Commands for the animation loop, which owns the simulation. */
 export type Emitted = { type: "step" };
@@ -61,6 +64,7 @@ export const capoeiraMachine = setup({
     toque: DEFAULT_TOQUE.id,
     bpm: DEFAULT_TOQUE.bpm,
     music: false,
+    jogo: true,
   },
   invoke: {
     src: "loadTexts",
@@ -80,6 +84,7 @@ export const capoeiraMachine = setup({
     },
     SET_BPM: { actions: assign({ bpm: ({ event }) => Math.round(Math.min(Math.max(event.bpm, MIN_BPM), MAX_BPM)) }) },
     TOGGLE_MUSIC: { actions: assign({ music: ({ context }) => !context.music }) },
+    TOGGLE_JOGO: { actions: assign({ jogo: ({ context }) => !context.jogo }) },
     // Stepping is for studying a single moment, so it pauses.
     STEP: { target: ".paused", actions: emit({ type: "step" } as const) },
   },

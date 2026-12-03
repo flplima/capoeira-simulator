@@ -5,7 +5,9 @@ import { Vector3, type PerspectiveCamera } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three/examples/jsm/controls/OrbitControls.js";
 import { CapoeiraContext } from "../context";
 import type { Playback } from "../playback";
+import { Jogo } from "../sim/jogo";
 import { loadLive } from "../sim/loader";
+import { LiveGinga } from "../sim/simulation";
 import { berimbau } from "../music/berimbau";
 import { buildRig, type Rig } from "../rig/rig";
 import { Markers } from "../physics/markers";
@@ -18,12 +20,18 @@ const TARGET_Y = 0.9;
 /** The trained ginga, kicks, esquiva and recovery (ml/export_web.py). */
 const SIMULATION = `${import.meta.env.BASE_URL}data/sim/ginga/`;
 
+/** The second player wears a blue corda. */
+const PARTNER_PAINT = { corda: "#3f7fd0" };
+
 /** Loads the live simulation and drives the rig from it every frame, in step with the machine. */
-function Capoeirista({ playback, rig, markers }: { playback: Playback; rig: Rig; markers: Markers }) {
+function Capoeirista({ playback, rig, partnerRig, markers }: { playback: Playback; rig: Rig; partnerRig: Rig; markers: Markers }) {
   const actor = CapoeiraContext.useActorRef();
   const speed = CapoeiraContext.useSelector((s) => s.context.speed);
   const playing = CapoeiraContext.useSelector((s) => s.matches("playing"));
   const bpm = CapoeiraContext.useSelector((s) => s.context.bpm);
+  const wantsJogo = CapoeiraContext.useSelector((s) => s.context.jogo);
+  const sim = useSyncExternalStore(playback.subscribe, () => playback.sim);
+  const jogo = useSyncExternalStore(playback.subscribe, () => playback.jogo);
   const bpmRef = useRef(bpm);
   bpmRef.current = bpm;
   const settings = useRef({ speed, playing });
@@ -50,32 +58,52 @@ function Capoeirista({ playback, rig, markers }: { playback: Playback; rig: Rig;
     };
   }, [playback]);
   useEffect(() => {
-    if (playback.sim) Object.assign(playback.sim, { speed, playing });
-  }, [playback, speed, playing]);
+    // The second player is a body of its own, with the same engine and networks.
+    if (!sim || !wantsJogo) return;
+    const partner = new LiveGinga(sim.mujoco, sim.files);
+    Object.assign(partner, { ...settings.current, bpm: sim.bpm });
+    const jogo = new Jogo([sim, partner]);
+    playback.jogo = jogo;
+    return () => {
+      playback.jogo = null;
+      jogo.end(playback.sim === sim);
+    };
+  }, [playback, sim, wantsJogo]);
+  useEffect(() => {
+    for (const g of playback.jogo?.players ?? (playback.sim ? [playback.sim] : [])) Object.assign(g, { speed, playing });
+  }, [playback, speed, playing, jogo]);
   useEffect(() => {
     // A live simulation can't go back in time: stepping runs one control step.
-    const sub = actor.on("step", () => playback.sim?.stepOnce());
+    const sub = actor.on("step", () => (playback.jogo ?? playback.sim)?.stepOnce());
     return () => sub.unsubscribe();
   }, [actor, playback]);
 
   useFrame((_, delta) => {
     if (!playback.sim) return;
     // The policy and the physics run live; the music's bar keeps the ginga on the beat.
-    playback.sim.update(Math.min(delta, 0.1), bpmRef.current, berimbau.barPhase());
+    (playback.jogo ?? playback.sim).update(Math.min(delta, 0.1), bpmRef.current, berimbau.barPhase());
     playback.sim.apply(rig);
+    playback.jogo?.players[1].apply(partnerRig);
     markers.observe();
   });
-  return <primitive object={rig.object} />;
+  return (
+    <>
+      <primitive object={rig.object} />
+      {jogo && <primitive object={partnerRig.object} />}
+    </>
+  );
 }
 
-/** Keeps the orbit target on the capoeirista as travelling moves carry them around the roda. */
-function Follow({ rig }: { rig: Rig }) {
+/** Keeps the orbit target on the capoeirista (between the two, in a jogo) as moves carry them around the roda. */
+function Follow({ rigs }: { rigs: Rig[] }) {
   const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
   const hips = useMemo(() => new Vector3(), []);
+  const one = useMemo(() => new Vector3(), []);
   const delta = useMemo(() => new Vector3(), []);
   useFrame(({ camera }, dt) => {
     if (!controls) return;
-    rig.bones.hips.getWorldPosition(hips);
+    hips.set(0, 0, 0);
+    for (const rig of rigs) hips.addScaledVector(rig.bones.hips.getWorldPosition(one), 1 / rigs.length);
     hips.y = TARGET_Y;
     delta.copy(hips).sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 3));
     controls.target.add(delta);
@@ -117,8 +145,10 @@ function Roda() {
 
 export function Stage({ playback }: { playback: Playback }) {
   const rig = useMemo(() => buildRig(), []);
+  const partnerRig = useMemo(() => buildRig(PARTNER_PAINT), []);
   const markers = useMemo(() => new Markers(rig), [rig]);
   const sim = useSyncExternalStore(playback.subscribe, () => playback.sim);
+  const jogo = useSyncExternalStore(playback.subscribe, () => playback.jogo);
   return (
     <Canvas camera={{ position: [2.2, 1.3, 3.6], fov: 36 }} dpr={[1, 2]}>
       <color attach="background" args={["#141518"]} />
@@ -141,7 +171,7 @@ export function Stage({ playback }: { playback: Playback }) {
         fadeStrength={1.4}
       />
       <ContactShadows position={[0, 0.001, 0]} scale={10} blur={2.2} opacity={0.65} far={2.5} resolution={512} />
-      <Capoeirista playback={playback} rig={rig} markers={markers} />
+      <Capoeirista playback={playback} rig={rig} partnerRig={partnerRig} markers={markers} />
       {sim && <FloorTriangle points={sim.triangle} markers={markers} placement={() => sim.placement} />}
       {sim && <FloorMarkers rig={rig} markers={markers} />}
       <OrbitControls
@@ -152,7 +182,7 @@ export function Stage({ playback }: { playback: Playback }) {
         maxPolarAngle={Math.PI / 2 - 0.05}
         enablePan={false}
       />
-      <Follow rig={rig} />
+      <Follow rigs={jogo ? [rig, partnerRig] : [rig]} />
       <Lens />
     </Canvas>
   );

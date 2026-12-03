@@ -2,7 +2,7 @@ import type { MainModule, MjData, MjModel } from "@mujoco/mujoco";
 import type { BoneName, Rig } from "../rig/rig";
 import { cyclePeriod } from "../music/toques";
 import { sampleReference } from "./reference";
-import { advanceChoreography, target } from "./choreography";
+import { advanceChoreography, rotateAroundPivot, target } from "./choreography";
 import { brace } from "./floor";
 import { pace, settle } from "./balance";
 import { observe } from "./observation";
@@ -51,6 +51,10 @@ export class LiveGinga {
   pending: { move: Move; side: Side; entry: number } | null = null;
   /** Where the ginga's triangle is (Choreography.frame): it moves to where the body gets up. */
   placement: Placement = [0, 0, 0];
+  /** Where the body stands when it is reset: the triangle's place in the roda (two players face each other). */
+  home: Placement = [0, 0, 0];
+  /** Seconds simulated since the page opened. */
+  time = 0;
   /** The standing maneuver under way (giro-de-base). */
   maneuver: { type: Maneuver; t: number; duration: number; side: Side; startYaw: number } | null = null;
   /** Continuous navigation controls (-1..1) and circular roda orbit toggle. */
@@ -175,7 +179,6 @@ export class LiveGinga {
     this.recover = null;
     this.maneuver = null;
     this.nudgeInput.timer = 0;
-    this.placement = [0, 0, 0];
     this.pushLeft = 0;
     // Standing again is the ginga's (Brain.reset): no kick or recovery network is still handing back.
     this.sinceKick = Infinity;
@@ -199,7 +202,11 @@ export class LiveGinga {
     }
     contacts.delete();
     (d.qpos as Float64Array)[1] += -deepest + 0.002;
+    (d.qpos as Float64Array)[0] += this.home[0];
+    (d.qpos as Float64Array)[2] += this.home[1];
+    this.placement = [this.home[0], this.home[1], 0];
     mujoco.mj_forward(m, d);
+    rotateAroundPivot(this, this.home[2], this.home[0], this.home[1]);
     this.fallen = false;
     this.fallenFor = 0;
     this.stuckFor = 0;
@@ -329,6 +336,7 @@ export class LiveGinga {
     brace(this, this.recover !== null);
     for (let k = 0; k < files.policy.frameSkip; k++) mujoco.mj_step(m, d);
     this.wasRecovering = this.recover !== null;
+    this.time += this.controlDt;
     advanceChoreography(this, this.controlDt * pace(this));
   }
 
@@ -383,7 +391,7 @@ export class LiveGinga {
     return requestManeuver(this, type);
   }
 
-  request(move: Move) {
-    return request(this, move);
+  request(move: Move, side?: Side) {
+    return request(this, move, side);
   }
 }

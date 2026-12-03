@@ -25,7 +25,11 @@ key comes from.
 - **Get up after a fall.** The recovery network got up 0 of 29 times in
   tests ([numbers, in Portuguese](../ml/README-TRAINING.md#resultado-do-treino)).
   Today the app stands the body up again after 1.2 s.
-- **Play with someone.** There is one body and no partner, so no jogo yet.
+- **Play well with someone.** The app opens on a jogo: two bodies, each
+  played by a few rules that see the other's head, hands, hips and feet. They
+  keep their distance, kick, and dodge when a foot comes up. They still get
+  hit often, fall, and pass through each other. "1 player" brings back one
+  body and the move buttons.
 - **Change skills smoothly.** Ginga, kicks, esquivas and recovery are four
   separate networks. Every hand-off between them is where the body falls.
 
@@ -33,7 +37,8 @@ key comes from.
 
 | Key | Does |
 | --- | --- |
-| <kbd>1</kbd> to <kbd>5</kbd> | the moves, in the order of the buttons |
+| <kbd>J</kbd> | the jogo (two players on their own) or one player |
+| <kbd>1</kbd> to <kbd>5</kbd> | with one player: the moves, in the order of the buttons |
 | <kbd>space</kbd> | play or pause |
 | <kbd>.</kbd> | one control step (0.03 s) |
 | <kbd>-</kbd> / <kbd>+</kbd> | slower or faster, body and music together |
@@ -41,6 +46,9 @@ key comes from.
 | <kbd>Q</kbd> / <kbd>R</kbd> | turn |
 | <kbd>O</kbd> | circle the roda, facing the centre |
 | <kbd>M</kbd> | berimbau on or off |
+
+In a jogo the players walk and turn on their own, so the move, walk, turn
+and circle keys act only with one player.
 
 Drag to turn the camera. `?lang=pt` opens the page in Portuguese.
 

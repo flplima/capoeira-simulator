@@ -24,9 +24,9 @@ export function requestManeuver(g: LiveGinga, type: Maneuver) {
  * Ask for a kick. The leg and the moment come from ml/choose.py, which tried
  * every leg and entry in simulation for this tempo and point of the cycle;
  * without that table, the leg whose base comes first is used. Ignored while
- * another move is under way.
+ * another move is under way. side: the leg asked for (a player dodging to one side), started from that leg's base.
  */
-export function request(g: LiveGinga, move: Move) {
+export function request(g: LiveGinga, move: Move, side?: Side) {
   if (g.busy || !g.available(move)) return null;
   const choices = g.files.reference.choices;
   const table = choices?.moves[move];
@@ -38,6 +38,7 @@ export function request(g: LiveGinga, move: Move) {
     const side = (["r", "l"] as Side[]).reduce((a, b) => (wrap(ENTRY_CENTRE[a] - g.phase) <= wrap(ENTRY_CENTRE[b] - g.phase) ? a : b));
     choice = { side, entry: ENTRY_CENTRE[side] };
   }
+  if (side && choice.side !== side) choice = { side, entry: ENTRY_CENTRE[side] };
   g.pending = { move, side: choice.side, entry: wrap(choice.entry) };
   g.notify();
   return g.pending;
