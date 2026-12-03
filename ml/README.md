@@ -124,6 +124,21 @@ uv run python check.py runs/ginga_moves/last.pt --minutes 0.5 --record run.npz &
                                      # o corpo treinado (em cima) e a referência que ele seguia (embaixo)
 ```
 
+## Dois jogadores
+
+O próximo passo é o jogo: dois corpos na roda, cada um vendo o outro. O
+`roda.py` põe os dois frente a frente e toca os clipes de cada um, sem
+física, num modelo do MuJoCo com os dois corpos: a distância entre a perna
+que chuta e o corpo do outro sai das mesmas formas que a física colide. O
+`sense.py` é o que um jogador percebe do outro, como uma pessoa na roda:
+cabeça, mãos, quadril e pés, com a velocidade, só dentro do campo de visão
+(200°), 0,2 s atrasado e com ruído, mais o andamento e a batida do berimbau.
+O golpe que o outro escolheu não é informado: tem de ser lido no corpo.
+
+```bash
+uv run python clears.py              # qual esquiva livra de qual golpe, e até quando ela pode começar → data/clears.json
+```
+
 Para dividir o trabalho entre agentes do Claude Code, `.claude/agents/` tem o
 **trainer** (treina, testa, exporta; não edita código) e o **reviewer** (julga
 o movimento em imagens e no navegador; só lê), e `.agents/skills/` tem os
