@@ -1,11 +1,13 @@
 import { OFFERED } from "../offered";
 import { APART, ScriptedPlayer } from "./player";
+import { settle } from "./balance";
 import { wrap } from "./math";
+import { Together } from "./together";
 import type { LiveGinga } from "./simulation";
 import type { Move } from "./types";
 
-// The jogo: two bodies face to face in the roda, each simulated on its own (they don't push each other yet)
-// and each played by a ScriptedPlayer that sees the other.
+// The jogo: two bodies face to face in the roda, solid to each other (together.ts), each played by a
+// ScriptedPlayer that sees the other.
 
 const DODGE: Move = "esquiva";
 /** The second player's ginga runs half a cycle from the first's: one is the other's mirror image. */
@@ -13,6 +15,7 @@ const MIRROR = 0.5;
 
 export class Jogo {
   readonly scripts: [ScriptedPlayer, ScriptedPlayer];
+  readonly physics: Together;
 
   constructor(
     readonly players: [LiveGinga, LiveGinga],
@@ -23,13 +26,28 @@ export class Jogo {
       g.home = [0, (p - 0.5) * APART, p * Math.PI];
       g.reset(wrap(players[0].phase + p * MIRROR));
     });
+    this.physics = new Together(players);
     this.scripts = [new ScriptedPlayer(players[0], players[1], random, { kicks, dodge: DODGE }), new ScriptedPlayer(players[1], players[0], random, { kicks, dodge: DODGE })];
   }
 
   /** One control step of both bodies while paused. */
-  stepOnce() {
-    for (const g of this.players) g.stepOnce();
+  stepOnce(barPhase: number | null = null) {
+    this.players.forEach((g, p) => g.fallen && this.clear(g, this.players[1 - p]));
+    for (const g of this.players) g.aim();
+    this.physics.step();
+    this.players.forEach((g, p) => {
+      g.moveOn();
+      settle(g, barPhase === null ? null : wrap(barPhase + p * MIRROR));
+    });
     for (const script of this.scripts) script.think();
+  }
+
+  /** A body on the floor is stood up where it fell, a kick's reach from the other and facing it. */
+  private clear(g: LiveGinga, other: LiveGinga) {
+    const [mine, theirs] = [g.data.qpos as Float64Array, other.data.qpos as Float64Array];
+    const away = [mine[0] - theirs[0], mine[2] - theirs[2]];
+    const far = Math.hypot(...away) || 1;
+    g.home = [theirs[0] + (away[0] / far) * APART, theirs[2] + (away[1] / far) * APART, Math.atan2(-away[0], -away[1])];
   }
 
   /** The second player leaves and is freed; the first goes back to the middle of the roda (unless it is gone too). */
@@ -41,12 +59,12 @@ export class Jogo {
       first.reset(first.phase);
     }
     second.dispose();
+    this.physics.dispose();
   }
 
   /** Advance both bodies by real time, then let each player look and decide. */
   update(dt: number, bpm: number, barPhase: number | null) {
-    const before = this.players[0].time;
-    this.players.forEach((g, p) => g.update(dt, bpm, barPhase === null ? null : wrap(barPhase + p * MIRROR)));
-    if (this.players[0].time !== before) for (const script of this.scripts) script.think();
+    const [steps] = this.players.map((g) => g.due(dt, bpm));
+    for (let n = steps; n > 0; n--) this.stepOnce(barPhase);
   }
 }

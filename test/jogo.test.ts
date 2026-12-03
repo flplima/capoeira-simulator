@@ -51,10 +51,31 @@ describe("the jogo", () => {
   it("has both players kick, and a player who sees a kick coming ask for an esquiva", async () => {
     const game = await jogo(90);
     const dt = game.players[0].controlDt;
-    for (let t = 0; t < 30; t += dt) game.update(dt, 90, null);
+    for (let t = 0; t < 60; t += dt) game.update(dt, 90, null);
     const [first, second] = game.scripts;
     expect(first.kicks).toBeGreaterThan(0);
     expect(second.kicks).toBeGreaterThan(0);
     expect(first.dodges + second.dodges).toBeGreaterThan(0);
-  }, 60_000);
+  }, 120_000);
+
+  it("has solid bodies: a bênção thrown from close lands on the other and moves it", async () => {
+    const game = await jogo(90);
+    const [kicker, other] = game.players;
+    other.home = [0, 1.0 - APART / 2, Math.PI];
+    other.reset(0.5);
+    const start = hips(other);
+    kicker.request("bencao");
+    let touched = false;
+    let moved = 0;
+    for (let t = 0; t < 4; t += kicker.controlDt) {
+      for (const g of game.players) g.aim();
+      game.physics.step();
+      for (const g of game.players) g.moveOn();
+      touched ||= game.physics.touching;
+      const now = hips(other);
+      moved = Math.max(moved, Math.hypot(now[0] - start[0], now[2] - start[2]));
+    }
+    expect(touched).toBe(true);
+    expect(moved).toBeGreaterThan(0.3);
+  });
 });

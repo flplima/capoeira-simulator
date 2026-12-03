@@ -316,7 +316,14 @@ export class LiveGinga {
 
   /** One control step: observe, decide, set the PD targets, simulate 0.03 s, move the cycle on. */
   control() {
-    const { mujoco, model: m, data: d, files } = this;
+    this.aim();
+    for (let k = 0; k < this.files.policy.frameSkip; k++) this.mujoco.mj_step(this.model, this.data);
+    this.moveOn();
+  }
+
+  /** The first half of a control step: observe, decide and set the PD targets (and any push) for the physics. */
+  aim() {
+    const { model: m, data: d, files } = this;
     const obs = this.observe();
     if (this.move) this.mover = files.policy.moveNetworks[this.move] ?? null;
     this.sinceKick = this.move ? 0 : this.sinceKick + this.controlDt;
@@ -334,7 +341,10 @@ export class LiveGinga {
     force[6 * this.chestId + 2] = this.pushLeft > 0 ? this.pushForce[1] : 0;
     this.pushLeft = Math.max(this.pushLeft - 1, 0);
     brace(this, this.recover !== null);
-    for (let k = 0; k < files.policy.frameSkip; k++) mujoco.mj_step(m, d);
+  }
+
+  /** The second half, once the physics has stepped 0.03 s: move the cycle on. */
+  moveOn() {
     this.wasRecovering = this.recover !== null;
     this.time += this.controlDt;
     advanceChoreography(this, this.controlDt * pace(this));
@@ -347,18 +357,24 @@ export class LiveGinga {
 
   /** Advance real time (scaled by speed), running as many control steps as fit. */
   update(dt: number, bpm: number, barPhase: number | null) {
-    if (!this.playing) return;
+    for (let n = this.due(dt, bpm); n > 0; n--) {
+      this.control();
+      settle(this, barPhase);
+    }
+  }
+
+  /** Take in real time (scaled by speed) and the toque's tempo: how many control steps are due. */
+  due(dt: number, bpm: number) {
+    if (!this.playing) return 0;
     const wanted = Math.min(Math.max(bpm, this.files.policy.minBpm), this.files.policy.maxBpm);
     // The body starts at the wanted tempo; after that a new toque is followed gradually.
     const glide = this.tempoSet ? TEMPO_GLIDE * dt * this.speed : Infinity;
     this.tempoSet = true;
     this.bpm += Math.min(Math.max(wanted - this.bpm, -glide), glide);
     this.accumulated = Math.min(this.accumulated + dt * this.speed, 0.25);
-    while (this.accumulated >= this.controlDt) {
-      this.accumulated -= this.controlDt;
-      this.control();
-      settle(this, barPhase);
-    }
+    let steps = 0;
+    for (; this.accumulated >= this.controlDt; steps++) this.accumulated -= this.controlDt;
+    return steps;
   }
 
   /** One control step while paused (the transport's step button). */
@@ -391,7 +407,7 @@ export class LiveGinga {
     return requestManeuver(this, type);
   }
 
-  request(move: Move, side?: Side) {
-    return request(this, move, side);
+  request(move: Move) {
+    return request(this, move);
   }
 }

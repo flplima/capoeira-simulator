@@ -1,30 +1,51 @@
+import { wrap } from "./math";
 import { PER_POINT, SENSED, Sense } from "./sense";
 import type { LiveGinga } from "./simulation";
-import type { Move, Side } from "./types";
+import type { Move } from "./types";
 
-// A player with a few rules instead of a trained network: it keeps its distance and faces the other, throws a
-// kick now and then, and when it sees a foot of the other come up within reach it asks for an esquiva to that
-// leg's side (ml/clears.py: the side that clears the straight kicks). It reads the other only through its
-// sense, so a trained player can take its place with the same inputs.
+// A player with a few rules instead of a trained network. It keeps its distance and faces the other, and throws
+// a kick now and then, once it has stood still in the ginga for a moment. When it sees a foot of the other leave
+// the floor it gives the other its turn, and when the foot comes up within reach it asks for an esquiva, if one
+// can start in time. It reads the other only through its sense, so a trained player can take its place with the
+// same inputs.
 
-/** m between the two players' hips that the player keeps. */
-export const APART = 1.3;
+/** m between the two players' hips that the player keeps: most kicks pass in front of the other, some graze it. */
+export const APART = 1.8;
+/** The player walks to within the first of APART and of facing the other (m, rad), and stays until the second. */
+const PLACED = [0.15, 0.35];
+/** s standing still on its triangle before a kick: walking into a kick topples the body. */
+const STILL = 0.6;
+/** The other's hips this low (m) are on the floor: no kick until it is up. */
+const DOWN = 0.55;
 /** A foot of the other this high (m) and this near (m, on the floor, from the player's hips) is a kick coming. */
 const FOOT_UP = 0.5;
+/** A foot this high (m) has left the ginga: the other is starting a kick. */
+const FOOT_LEAVES = 0.3;
 const NEAR = 1.5;
 /** s between two kicks: at least, and up to this much more. */
-const KICK_EVERY = [3, 4];
+const KICK_EVERY = [6, 5];
+
+/** s after the other's kick before the player's own: at least, and up to this much more. */
+const TURN = [1.5, 2];
+/** An esquiva is asked for when its base is at most this far ahead in the ginga (cycles). */
+const IN_TIME = 0.3;
+
+/** How hard the player walks and turns for each m and rad it is off. */
+const WALK = 4;
+const TURN_GAIN = 1;
+
+/** s of ginga after a move or a fall before the next move: one started on the way back topples the body. */
+const REST = 2;
 
 const HIPS = SENSED.indexOf("hips") * PER_POINT;
-const FEET: [number, Side][] = [
-  [SENSED.indexOf("foot_l") * PER_POINT, "l"],
-  [SENSED.indexOf("foot_r") * PER_POINT, "r"],
-];
+const FEET = [SENSED.indexOf("foot_l") * PER_POINT, SENSED.indexOf("foot_r") * PER_POINT];
 const clamp = (x: number) => Math.min(Math.max(x, -1), 1);
 
 export class ScriptedPlayer {
   readonly sense: Sense;
   private nextKick: number;
+  private placed = false;
+  private still = 0;
   /** What the player asked for, for whoever counts the jogo. */
   kicks = 0;
   dodges = 0;
@@ -39,24 +60,50 @@ export class ScriptedPlayer {
     this.nextKick = me.time + KICK_EVERY[0] * random();
   }
 
+  /** Back in the ginga long enough since the last move or fall to start another. */
+  private get rested() {
+    return Math.min(this.me.sinceKick, this.me.sinceRecover) > REST;
+  }
+
   /** Once per control step: look, then walk, dodge or kick. */
   think() {
     const { me } = this;
     const s = this.sense.observe();
     Object.assign(me.nav, { forward: 0, turn: 0 });
-    if (me.mode !== "ginga" || !s[HIPS + 6]) return;
+    this.still += me.controlDt;
+    if (!s[HIPS + 6] || (me.mode !== "ginga" && me.mode !== "waiting")) return;
     const hips = (me.data.qpos as Float64Array)[1];
-    const threat = FEET.find(([o]) => s[o + 6] && s[o + 1] + hips > FOOT_UP && Math.hypot(s[o], s[o + 2]) < NEAR);
-    if (threat) {
-      if (me.request(this.moves.dodge, threat[1])) this.dodges++;
+    const up = (height: number) => FEET.some((o) => s[o + 6] && s[o + 1] + hips > height && Math.hypot(s[o], s[o + 2]) < NEAR);
+    if (up(FOOT_LEAVES)) {
+      // The other kicks: it is its turn. A kick of the player's own still waiting for its moment is given up.
+      this.nextKick = Math.max(this.nextKick, me.time + TURN[0] + TURN[1] * this.random());
+      if (me.pending && me.pending.move !== this.moves.dodge) {
+        me.pending = null;
+        me.notify();
+      }
+    }
+    if (up(FOOT_UP)) {
+      // An esquiva starts from its own base, on the leg the body does it best from: only one that comes soon is
+      // in time for this kick.
+      if (me.mode === "ginga" && this.rested) {
+        const asked = me.request(this.moves.dodge);
+        if (asked && wrap(asked.entry - me.phase) > IN_TIME) me.pending = null;
+        else if (asked) this.dodges++;
+      }
       return;
     }
+    if (me.mode !== "ginga") return;
     const distance = Math.hypot(s[HIPS], s[HIPS + 2]);
-    const bearing = Math.atan2(s[HIPS], s[HIPS + 2]);
-    const placed = Math.abs(distance - APART) < 0.15 && Math.abs(bearing) < 0.15;
-    if (!placed) {
-      Object.assign(me.nav, { forward: clamp(2 * (distance - APART)), turn: clamp(2 * bearing) });
-    } else if (me.time >= this.nextKick) {
+    // Where the other is from the way the player's triangle points: the hips swing with the ginga.
+    const q = me.data.qpos as Float64Array;
+    const swing = Math.atan2(2 * (q[4] * q[6] + q[3] * q[5]), 1 - 2 * (q[4] * q[4] + q[5] * q[5])) - me.placement[2];
+    const bearing = wrap((Math.atan2(s[HIPS], s[HIPS + 2]) + swing) / (2 * Math.PI) + 0.5) * 2 * Math.PI - Math.PI;
+    const off = Math.max(Math.abs(distance - APART), Math.abs(bearing));
+    this.placed = off < PLACED[this.placed ? 1 : 0];
+    if (!this.placed) {
+      if (this.rested) Object.assign(me.nav, { forward: clamp(WALK * (distance - APART)), turn: clamp(TURN_GAIN * bearing) });
+      this.still = 0;
+    } else if (me.time >= this.nextKick && this.still >= STILL && this.rested && s[HIPS + 1] + hips > DOWN) {
       const kick = this.moves.kicks[Math.floor(this.random() * this.moves.kicks.length)];
       if (me.request(kick)) this.kicks++;
       this.nextKick = me.time + KICK_EVERY[0] + KICK_EVERY[1] * this.random();

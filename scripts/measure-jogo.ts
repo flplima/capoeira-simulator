@@ -1,7 +1,8 @@
 // How a jogo between two scripted players goes: the same LiveGinga bodies and players the browser runs
 // (src/sim/jogo.ts), without the rendering. Per toque, over several jogos: how often a body falls or loses its
 // balance, how many kicks are thrown, and for each kick whether the kicking leg reached the other's head or
-// trunk, whether the other was in an esquiva, and how near the leg came.
+// trunk, whether the other was in an esquiva, and how near the leg came; and for each fall what the body was doing
+// and whether the other had just touched it.
 //
 //   npx --yes tsx@4.19.2 scripts/measure-jogo.ts                       # 5 jogos of 60 s at 72, 90 and 120 bpm
 //   npx --yes tsx@4.19.2 scripts/measure-jogo.ts --jogos 10 --seconds 60 --bpm 90
@@ -64,20 +65,33 @@ function gap(kicker: LiveGinga, other: LiveGinga) {
 
 const results: Record<number, Record<string, number>> = {};
 for (const bpm of BPMS) {
-  const count = { kicks: 0, hit: 0, dodged: 0, hitInDodge: 0, wide: 0, dodges: 0, falls: 0 };
+  const count = { kicks: 0, hit: 0, dodged: 0, hitInDodge: 0, wide: 0, dodges: 0, falls: 0, touches: 0 };
+  /** What the body that fell was doing, and whether the other had touched it in the last second. */
+  const falls: Record<string, number> = {};
   for (let j = 0; j < JOGOS; j++) {
     const players: [LiveGinga, LiveGinga] = [new LiveGinga(mujoco, files), new LiveGinga(mujoco, files)];
     for (const g of players) g.bpm = bpm;
     const jogo = new Jogo(players, seeded(7 + j));
     const kick = [null, null] as ({ nearest: number; dodged: boolean } | null)[];
     const down = [false, false];
+    const doing = ["ginga", "ginga"];
+    let touched = -Infinity;
+    let touching = false;
     for (let t = 0; t < SECONDS; t += players[0].controlDt) {
       jogo.update(players[0].controlDt, bpm, null);
+      if (jogo.physics.touching && !touching) count.touches++;
+      touching = jogo.physics.touching;
+      if (touching) touched = t;
       players.forEach((g, p) => {
         const other = players[1 - p];
         const now = g.fallen || g.recover !== null;
-        if (now && !down[p]) count.falls++;
+        if (now && !down[p]) {
+          count.falls++;
+          const why = `${doing[p]}${t - touched < 1 ? ", touched" : ""}`;
+          falls[why] = (falls[why] ?? 0) + 1;
+        }
         down[p] = now;
+        if (!now) doing[p] = (g.sinceRecover < 4 ? "just up, " : "") + (g.move ?? (g.sinceKick < 1 ? `after ${g.mover}` : Math.abs(g.nav.forward) + Math.abs(g.nav.turn) > 0.2 ? "walking" : "ginga"));
         const kicking = g.move !== null && g.move !== "esquiva";
         if (kicking) {
           kick[p] ??= { nearest: Infinity, dodged: false };
@@ -98,7 +112,8 @@ for (const bpm of BPMS) {
   results[bpm] = count;
   const minutes = (JOGOS * SECONDS) / 60;
   console.error(
-    `${bpm} bpm, ${minutes} min: ${count.kicks} kicks · ${count.hit} hit · ${count.hitInDodge} hit through an esquiva · ${count.dodged} dodged · ${count.wide} wide · ${count.dodges} esquivas asked · ${count.falls} falls`,
+    `${bpm} bpm, ${minutes} min: ${count.kicks} kicks · ${count.hit} hit · ${count.hitInDodge} hit through an esquiva · ${count.dodged} dodged · ${count.wide} wide · ${count.dodges} esquivas asked · ${count.touches} touches · ${count.falls} falls`,
   );
+  console.error(`  falls: ${Object.entries(falls).sort((a, b) => b[1] - a[1]).map(([why, n]) => `${n} ${why}`).join(" · ")}`);
 }
 console.log(JSON.stringify(results));

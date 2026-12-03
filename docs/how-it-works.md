@@ -25,11 +25,14 @@ key comes from.
 - **Get up after a fall.** The recovery network got up 0 of 29 times in
   tests ([numbers, in Portuguese](../ml/README-TRAINING.md#resultado-do-treino)).
   Today the app stands the body up again after 1.2 s.
-- **Play well with someone.** The app opens on a jogo: two bodies, each
-  played by a few rules that see the other's head, hands, hips and feet. They
-  keep their distance, kick, and dodge when a foot comes up. They still get
-  hit often, fall, and pass through each other. "1 player" brings back one
-  body and the move buttons.
+- **Play well with someone.** The app opens on a jogo: two bodies in one
+  physics, solid to each other, each played by a few rules that see the
+  other's head, hands, hips and feet. They keep 1.8 m apart, take turns to
+  kick, and dodge when an esquiva can start in time. Most kicks pass in front
+  of the other; one that lands pushes it, and often topples it. In 18 minutes
+  of jogo at 72, 90 and 120 bpm a body fell 39 times (about one fall a minute
+  at 90 bpm, three at 120). "1 player" brings back one body and the move
+  buttons.
 - **Change skills smoothly.** Ginga, kicks, esquivas and recovery are four
   separate networks. Every hand-off between them is where the body falls.
 
