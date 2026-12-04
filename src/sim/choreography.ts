@@ -6,6 +6,9 @@ import type { LiveGinga } from "./simulation";
 
 /** Furthest (m) a kick follows its support foot away from the corner (env.ANCHOR_LIMIT). */
 export const ANCHOR_LIMIT = 0.25;
+/** Where each leg can start a kick, as in ml/env_consts.py: the base with that leg back, and how far from it (cycles). */
+export const ENTRY_CENTRE: Record<Side, number> = { r: 0, l: 0.5 };
+const ENTRY_WINDOW = 0.1;
 
 export function clip(g: LiveGinga, move: Move, side: Side) {
   return g.files.reference.kicks.clips[`${move}_${side}`];
@@ -90,6 +93,11 @@ export function rotateAroundPivot(g: LiveGinga, dYaw: number, px: number, pz: nu
   g.mujoco.mj_forward(g.model, g.data);
 }
 
+/** The fastest the ginga's triangle moves over the floor (m/s, within the --roams the ginga network trained with), and how
+ * far ahead of the body it may get (m). */
+const ROAM = 0.15;
+const AHEAD = 0.3;
+
 /** Apply continuous navigation (walk/strafe/turn/orbit) while gingando. */
 export function stepNavigation(g: LiveGinga, dt: number) {
   let fwd = g.nav.forward || (g.nudgeInput.timer > 0 ? g.nudgeInput.forward : 0);
@@ -112,13 +120,12 @@ export function stepNavigation(g: LiveGinga, dt: number) {
     rotateAroundPivot(g, turn * 1.15 * swing * dt, px, pz);
   }
   if (fwd !== 0 || side !== 0) {
-    const base = reanchor(g);
-    const yaw = base[2];
-    const leadFwd = 0.055 * fwd;
-    const leadSide = 0.05 * side;
-    const wx = Math.sin(yaw) * leadFwd + Math.cos(yaw) * leadSide;
-    const wz = Math.cos(yaw) * leadFwd - Math.sin(yaw) * leadSide;
-    g.placement = [base[0] + wx, base[1] + wz, yaw];
+    // The triangle moves over the floor as in training (ml/env_reset.py roam), and waits for a body left behind.
+    const [x, z, yaw] = g.placement;
+    const speed = ROAM / Math.max(Math.hypot(fwd, side), 1);
+    const next: Placement = [x + (Math.sin(yaw) * fwd + Math.cos(yaw) * side) * speed * dt, z + (Math.cos(yaw) * fwd - Math.sin(yaw) * side) * speed * dt, yaw];
+    const under = reanchor(g);
+    if (Math.hypot(next[0] - under[0], next[1] - under[1]) < Math.max(AHEAD, Math.hypot(x - under[0], z - under[1]))) g.placement = next;
   }
 }
 
@@ -141,6 +148,9 @@ export function advanceChoreography(g: LiveGinga, dt: number) {
   }
   if (g.move) {
     g.kickT += dt;
+    const base = ENTRY_CENTRE[g.side];
+    // Started away from its base: once the move has taken over, the ginga it goes back to is the base's.
+    if (g.kickT >= g.files.reference.kicks.blendIn && Math.abs(wrap(g.phase - base + 0.5) - 0.5) > ENTRY_WINDOW) g.phase = base;
     if (g.kickT >= clip(g, g.move, g.side).duration) {
       g.placement = reanchor(g);
       g.move = null;

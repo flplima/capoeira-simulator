@@ -17,7 +17,7 @@ the pipeline; this file is the operating manual.
 | `recover` | `runs/expert_recover<N>` | falling onto a landing pose and getting up into the ginga |
 | `esquiva` | `runs/expert_esquiva<N>` | the esquiva lateral, from the base until back in the ginga |
 
-Current best: ginga `runs/expert_ginga6/last.pt`, kicks `runs/expert_kicks9/best.pt`,
+Current best: ginga `runs/roam_ginga1/last.pt` (its triangle travels and it takes pushes; before it, `runs/expert_ginga6/last.pt`), kicks `runs/expert_kicks9/best.pt`,
 recover — none yet (`runs/expert_recover` got up 0 times; it is the baseline to beat), esquiva `runs/expert_esquiva6/last.pt`.
 New runs get the next free number; never overwrite or delete a run folder.
 
@@ -33,6 +33,13 @@ trial was judged.
 a smoke test: `train_mjx.py` picks the device JAX finds (64 environments on a CPU,
 2048 on a GPU), and the older CPU PPO `train.py` still works. The Mac runs
 **one local training at a time** (it fills the CPU).
+
+**CPU on Modal.** `ml/modal_cpu.py` runs `train.py` on 32 Modal cores, for what only `train.py`
+knows: `--roams <m/s>` (the ginga's triangle moves over the floor), `--shoves <N>` (pushes while
+gingando) and `--window <cycles>` (how far from its base a move may start). It writes to the same
+volume, so `modal_train.py::tail` and `::fetch` work on its runs. Modal can restart a run near its
+end: it then starts again from `--init` and overwrites the checkpoints, so fetch as soon as it ends.
+`check.py --roam <m/s>` and `--now` test a ginga that travels and a move started at once.
 
 Both write the same `.pt` files, so `check.py`, `choose.py` and `export_web.py`
 do not care which one trained a policy.

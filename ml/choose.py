@@ -8,8 +8,11 @@ after the exact base (ENTRY_WINDOW). Which start is best depends on where in
 the ginga the request arrives and on the tempo: waiting costs time, an early
 or late entry can cost balance. So for every move, tempo and moment of the
 request, the trained policy tries every leg and entry in simulation, from a
-settled ginga, and the start that scores best — stays up, tracks the kick
+settled ginga, at that tempo and a little slower and faster, and the start that scores best — stays up, tracks the kick
 well, answers soon — is kept. The browser looks the answer up.
+
+A dodge is also tried started at once, at every moment: the side that stands is kept (`now`), for a
+player who cannot wait for the base.
 """
 
 import argparse
@@ -21,13 +24,14 @@ import numpy as np
 
 from brain import Brain
 from env import GingaEnv
-from env_consts import DODGES, ENTRY_CENTRE, ENTRY_WINDOW, FRAME_SKIP, KICK_MOVES
+from env_consts import DODGES, ENTRY_CENTRE, ENTRY_WINDOW, FRAME_SKIP, KICK_MOVES, MAX_BPM, MIN_BPM
 
 TEMPOS = [60.0, 78.0, 96.0, 114.0, 130.0]
 BINS = 16  # request moments per ginga cycle
 OFFSETS = np.linspace(-ENTRY_WINDOW, ENTRY_WINDOW, 5)
 WAIT_COST = 0.15  # score lost per second of waiting
 AFTER = 1.0  # s of ginga after the kick that must stay upright too
+AROUND = (-6.0, 0.0, 6.0)  # bpm around each tempo a start is also tried at: it counts for its worst try
 
 
 def main() -> None:
@@ -59,6 +63,26 @@ def main() -> None:
         fallen = env.low(env.ref_data) or env._contacts()[1]  # (_reward left the reference's kinematics in ref_data)
         return reward, fallen
 
+    def at_once(move: str, side: str, phase: float, tempo: float) -> float:
+        """How well a move started at once at this moment of a settled ginga goes: 0 when the body falls."""
+        env.reset(options={"phase": phase, "bpm": tempo, "moves": False})
+        brain.reset()
+        for _ in range(int(round(env.ref.period(tempo) / env.control_dt))):
+            policy_step()
+        env.choreo.schedule(move, side, env.choreo.phase)
+        rewards, after = [], None
+        for step in range(int((env.choreo.kicks.duration(move) + 0.5 + AFTER) / env.control_dt)):
+            reward, fallen = policy_step()
+            if fallen:
+                return 0.0
+            if env.choreo.move is not None:
+                rewards.append(reward)
+            elif rewards and after is None:
+                after = step
+            if after is not None and step - after > AFTER / env.control_dt:
+                break
+        return float(np.mean(rewards)) if rewards else 0.0
+
     # Moves without a network this time keep the choices they had.
     old = json.loads(Path(args.out).read_text()) if Path(args.out).exists() else {}
     table: dict = {"tempos": TEMPOS, "bins": BINS, "moves": old.get("moves", {}) if old.get("tempos") == TEMPOS and old.get("bins") == BINS else {}}
@@ -68,53 +92,75 @@ def main() -> None:
             row = []
             for b in range(BINS):
                 request = b / BINS
-                # A settled ginga arriving at the request moment: start a cycle earlier.
-                env.reset(options={"phase": request, "bpm": bpm, "moves": False})
-                brain.reset()
-                for _ in range(int(round(env.ref.period(bpm) / env.control_dt))):
-                    policy_step()
-                env.phase = request
-                saved = (d.qpos.copy(), d.qvel.copy(), d.act.copy(), d.time)
-                since = brain.since_kick
-                best = None
                 side_only, from_bpm = legs.get(move, ("lr", np.inf))
-                for side in side_only if bpm >= from_bpm else "lr":
-                    for offset in OFFSETS:
-                        d.qpos[:], d.qvel[:], d.act[:] = saved[0], saved[1], saved[2]
-                        d.time = saved[3]
-                        mujoco.mj_forward(m, d)
-                        env.choreo.move, env.choreo.phase = None, request
-                        env.choreo.frame[:] = 0.0
-                        env.choreo.anchor[:] = 0.0
-                        brain.since_kick = since
-                        brain.mover = None
-                        entry = (ENTRY_CENTRE[side] + offset) % 1.0
-                        env.choreo.schedule(move, side, entry)
-                        wait = ((entry - request) % 1.0) * env.ref.period(bpm)
-                        rewards, fell, steps = [], False, 0
-                        limit = int((wait + env.choreo.kicks.duration(move) + 0.5 + AFTER) / env.control_dt)
-                        after = None
-                        while steps < limit:
-                            reward, fallen = policy_step()
-                            steps += 1
-                            if env.choreo.move is not None:
-                                rewards.append(reward)
-                            elif rewards and after is None:
-                                after = steps
-                            if fallen:
-                                fell = True
-                                break
-                            if after is not None and steps - after > AFTER / env.control_dt:
-                                break
-                        quality = float(np.mean(rewards)) if rewards and not fell else 0.0
-                        score = quality - WAIT_COST * wait
-                        if best is None or score > best["score"]:
-                            best = {"side": side, "entry": round(float(entry), 4), "score": round(score, 4), "quality": round(quality, 4), "wait": round(wait, 3)}
+                worst: dict[tuple[str, float], float] = {}
+                for near in AROUND:
+                    tempo = float(np.clip(bpm + near, MIN_BPM, MAX_BPM))
+                    # A settled ginga arriving at the request moment: start a cycle earlier.
+                    env.reset(options={"phase": request, "bpm": tempo, "moves": False})
+                    brain.reset()
+                    for _ in range(int(round(env.ref.period(tempo) / env.control_dt))):
+                        policy_step()
+                    env.phase = request
+                    saved = (d.qpos.copy(), d.qvel.copy(), d.act.copy(), d.time)
+                    since = brain.since_kick
+                    for side in side_only if bpm >= from_bpm else "lr":
+                        for offset in OFFSETS:
+                            d.qpos[:], d.qvel[:], d.act[:] = saved[0], saved[1], saved[2]
+                            d.time = saved[3]
+                            mujoco.mj_forward(m, d)
+                            env.choreo.move, env.choreo.phase = None, request
+                            env.choreo.frame[:] = 0.0
+                            env.choreo.anchor[:] = 0.0
+                            brain.since_kick = since
+                            brain.mover = None
+                            entry = (ENTRY_CENTRE[side] + offset) % 1.0
+                            if (entry - request) % 1.0 < 1 / BINS:
+                                continue  # a request later in this stretch of the cycle would already be past it
+                            env.choreo.schedule(move, side, entry)
+                            wait = ((entry - request) % 1.0) * env.ref.period(tempo)
+                            rewards, fell, steps = [], False, 0
+                            limit = int((wait + env.choreo.kicks.duration(move) + 0.5 + AFTER) / env.control_dt)
+                            after = None
+                            while steps < limit:
+                                reward, fallen = policy_step()
+                                steps += 1
+                                if env.choreo.move is not None:
+                                    rewards.append(reward)
+                                elif rewards and after is None:
+                                    after = steps
+                                if fallen:
+                                    fell = True
+                                    break
+                                if after is not None and steps - after > AFTER / env.control_dt:
+                                    break
+                            quality = float(np.mean(rewards)) if rewards and not fell else 0.0
+                            worst[side, entry] = min(worst.get((side, entry), np.inf), quality)
+                best = None
+                for (side, entry), quality in worst.items():
+                    wait = ((entry - request) % 1.0) * env.ref.period(bpm)
+                    score = quality - WAIT_COST * wait
+                    if best is None or score > best["score"]:
+                        best = {"side": side, "entry": round(float(entry), 4), "score": round(score, 4), "quality": round(quality, 4), "wait": round(wait, 3)}
                 row.append(best)
             rows.append(row)
             sides = "".join(c["side"] for c in row)
             print(f"{move:8s} {bpm:5.0f} bpm  legs by request moment: {sides}  mean quality {np.mean([c['quality'] for c in row]):.2f}")
         table["moves"][move] = rows
+    # A dodge cannot always wait for its base: which side stands when it starts at once, at each moment.
+    table["now"] = old.get("now", {}) if table["moves"] else {}
+    for move in (move for move in moves if move in DODGES):
+        rows = []
+        for bpm in TEMPOS:
+            tempos = [float(np.clip(bpm + near, MIN_BPM, MAX_BPM)) for near in AROUND]
+            row = []
+            for b in range(BINS):
+                worst = {side: min(at_once(move, side, (b + part) / BINS, tempo) for tempo in tempos for part in (0.0, 0.5)) for side in "rl"}
+                side = max(worst, key=worst.get)
+                row.append({"side": side, "quality": round(worst[side], 4)})
+            rows.append(row)
+            print(f"{move:8s} {bpm:5.0f} bpm  at once, by moment: {''.join(c['side'] if c['quality'] else '-' for c in row)}")
+        table["now"][move] = rows
     json.dump(table, open(args.out, "w"), indent=1)
     print(f"→ {args.out}")
 

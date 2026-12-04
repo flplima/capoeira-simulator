@@ -1,6 +1,7 @@
 import { OFFERED } from "../offered";
 import { APART, ScriptedPlayer } from "./player";
 import { settle } from "./balance";
+import { reanchor } from "./choreography";
 import { wrap } from "./math";
 import { Together } from "./together";
 import type { LiveGinga } from "./simulation";
@@ -9,25 +10,29 @@ import type { Move } from "./types";
 // The jogo: two bodies face to face in the roda, solid to each other (together.ts), each played by a
 // ScriptedPlayer that sees the other.
 
-const DODGE: Move = "esquiva";
+/** How a player answers a kick, the first that fits the moment. */
+const DODGES: Move[] = ["esquiva", "cocorinha"];
 /** The second player's ginga runs half a cycle from the first's: one is the other's mirror image. */
 const MIRROR = 0.5;
+/** s after the bodies touch during which a player's ginga goes on from where the push left it (ml/env_reset.py roam). */
+const FOLLOW = 0.5;
 
 export class Jogo {
   readonly scripts: [ScriptedPlayer, ScriptedPlayer];
   readonly physics: Together;
+  private follow = 0;
 
   constructor(
     readonly players: [LiveGinga, LiveGinga],
     random: () => number = Math.random,
   ) {
-    const kicks = OFFERED.flatMap((o) => (o.kind === "move" && o.id !== DODGE && o.id !== "cocorinha" && players[0].available(o.id) ? [o.id as Move] : []));
+    const kicks = OFFERED.flatMap((o) => (o.kind === "move" && !DODGES.includes(o.id as Move) && players[0].available(o.id) ? [o.id as Move] : []));
     players.forEach((g, p) => {
       g.home = [0, (p - 0.5) * APART, p * Math.PI];
       g.reset(wrap(players[0].phase + p * MIRROR));
     });
     this.physics = new Together(players);
-    this.scripts = [new ScriptedPlayer(players[0], players[1], random, { kicks, dodge: DODGE }), new ScriptedPlayer(players[1], players[0], random, { kicks, dodge: DODGE })];
+    this.scripts = [new ScriptedPlayer(players[0], players[1], random, { kicks, dodges: DODGES }), new ScriptedPlayer(players[1], players[0], random, { kicks, dodges: DODGES })];
   }
 
   /** One control step of both bodies while paused. */
@@ -35,7 +40,9 @@ export class Jogo {
     this.players.forEach((g, p) => g.fallen && this.clear(g, this.players[1 - p]));
     for (const g of this.players) g.aim();
     this.physics.step();
+    this.follow = this.physics.touching ? FOLLOW : this.follow - this.players[0].controlDt;
     this.players.forEach((g, p) => {
+      if (this.follow > 0 && !g.busy) g.placement = reanchor(g);
       g.moveOn();
       settle(g, barPhase === null ? null : wrap(barPhase + p * MIRROR));
     });

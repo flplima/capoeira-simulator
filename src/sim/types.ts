@@ -104,6 +104,8 @@ export interface Choices {
   tempos: number[];
   bins: number;
   moves: Partial<Record<Move, { side: Side; entry: number; wait: number }[][]>>;
+  /** Per dodge, tempo and moment: the side it stands on when started at once (quality 0: it does not). */
+  now?: Partial<Record<Move, { side: Side; quality: number }[][]>>;
 }
 
 export interface ReferenceData {

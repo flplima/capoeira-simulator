@@ -112,3 +112,17 @@ DIVE, DIVE_UNTIL = 0.3, 0.5  # m; s after landing
 GROUND_SITES = ["heel_l", "toe_l", "heel_r", "toe_r", "knee_l", "knee_r", "fingers_l", "fingers_r"]
 KNEE_CLEAR = 0.054
 HEAD_ABOVE = 0.1  # m: going down, the head stays at least this far above the hips (every landing has it ~0.2 m up or more)
+
+# A partner's pushes in training (GingaEnv.shoves is the hardest, in N): how often on average (s), how hard as a share
+# of the hardest, and for how long (s).
+SHOVE_EVERY = 2.5
+SHOVE_FORCE = (0.4, 1.0)
+SHOVE_TIME = (0.1, 0.3)
+
+# A ginga that goes around the roda (GingaEnv.roams is its fastest, in m/s): s it keeps one way, the share of those
+# stretches it stands where it is, its speed as a share of the fastest, and the s after a push that its spot stays
+# under the body.
+ROAM_HOLD = (2.0, 5.0)
+ROAM_STILL = 0.4
+ROAM_SPEED = (0.3, 1.0)
+ROAM_FOLLOW = 0.5

@@ -6,11 +6,17 @@ import numpy as np
 from env_consts import (
     ANCHOR_LIMIT,
     ENTRY_CENTRE,
-    ENTRY_WINDOW,
     FALL_SPEEDS,
     FALL_TIME,
     GINGA_FIRST,
     LANDINGS,
+    ROAM_FOLLOW,
+    ROAM_HOLD,
+    ROAM_SPEED,
+    ROAM_STILL,
+    SHOVE_EVERY,
+    SHOVE_FORCE,
+    SHOVE_TIME,
 )
 from env_math import place_pose
 
@@ -26,11 +32,38 @@ def lift_out_of_floor(model: mujoco.MjModel, data: mujoco.MjData, floor: int) ->
 class EpisodeReset:
     """GingaEnv.reset and the recovery episodes it can start."""
 
+    def shove(self) -> None:
+        """Practising with a partner (GingaEnv.shoves): now and then a push on the chest, from any side, as a kick
+        that lands or a body that bumps in gives."""
+        if self.shoves and self.push_left == 0 and self.rng.random() < self.control_dt / SHOVE_EVERY:
+            angle = self.rng.uniform(-np.pi, np.pi)
+            force = self.rng.uniform(*SHOVE_FORCE) * self.shoves
+            self.push(force * np.array([np.cos(angle), np.sin(angle)]), self.rng.uniform(*SHOVE_TIME))
+
+    def roam(self) -> None:
+        """Going around the roda (GingaEnv.roams): the ginga's triangle moves over the floor, a new way every few
+        seconds, with stretches standing still; a pushed body takes its triangle along, as a capoeirista gingas on
+        from where the push left them."""
+        if not self.roams or self.choreo.busy:
+            return
+        if self.push_left > 0:
+            self.follow_left = round(ROAM_FOLLOW / self.control_dt)
+        if self.follow_left > 0:
+            self.follow_left -= 1
+            self.choreo.frame = self.choreo.reanchor()
+        if self.going_left == 0:
+            self.going_left = round(self.rng.uniform(*ROAM_HOLD) / self.control_dt)
+            angle = self.rng.uniform(-np.pi, np.pi)
+            speed = 0.0 if self.rng.random() < ROAM_STILL else self.rng.uniform(*ROAM_SPEED) * self.roams
+            self.going = speed * np.array([np.cos(angle), np.sin(angle)])
+        self.going_left -= 1
+        self.choreo.frame[:2] += self.going * self.control_dt
+
     def reset(self, *, seed: int | None = None, options: dict | None = None):
         if seed is not None:
             self.rng = np.random.default_rng(seed)
         mujoco.mj_resetData(self.m, self.d)
-        self.push_left = 0
+        self.push_left = self.follow_left = self.going_left = 0
         options = options or {}
         start = options.get("phase")
         self.phase = float(self.rng.uniform(0, 1) if start is None else start)
@@ -70,12 +103,12 @@ class EpisodeReset:
             # practising the ginga it took over from the ginga network (and forgets it otherwise: alone, the
             # esquiva and kick networks fell 4–12 and 5–18 times in 30 s at each toque; the ginga network, never).
             side = options.get("side") or "lr"[self.rng.integers(2)]
-            self.choreo.schedule(move, side, ENTRY_CENTRE[side] + self.rng.uniform(-ENTRY_WINDOW, ENTRY_WINDOW))
+            self.choreo.schedule(move, side, ENTRY_CENTRE[side] + self.rng.uniform(-self.window, self.window))
             self.from_ginga, move = True, None
         if move is not None:
             # Start inside a kick (reference state initialisation covers every part of it).
             side = options.get("side") or "lr"[self.rng.integers(2)]
-            self.phase = (ENTRY_CENTRE[side] + self.rng.uniform(-ENTRY_WINDOW, ENTRY_WINDOW)) % 1.0
+            self.phase = (ENTRY_CENTRE[side] + self.rng.uniform(-self.window, self.window)) % 1.0
             duration = self.choreo.kicks.duration(move)
             kick_t = options.get("kick_t")
             if kick_t is None and self.skill in ("kicks", "esquiva") and self.rng.random() < 0.5:

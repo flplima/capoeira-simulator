@@ -3,7 +3,7 @@
 import numpy as np
 
 from env_clips import Floor, Kicks, Reference
-from env_consts import ANCHOR_LIMIT, BENT, BLEND_IN, BLEND_OUT, EXTRA_MOVES, FALL_TIME, GRAVITY, KICK_MOVES
+from env_consts import ANCHOR_LIMIT, BENT, BLEND_IN, BLEND_OUT, ENTRY_CENTRE, ENTRY_WINDOW, EXTRA_MOVES, FALL_TIME, GRAVITY, KICK_MOVES
 from env_math import nlerp, place_pose, place_xz, smoothstep, unplace_xz, yaw_of
 
 
@@ -180,6 +180,11 @@ class Choreography:
         if self.move is not None:
             self.since_move = 0.0
             self.kick_t += dt
+            base = ENTRY_CENTRE[self.side]
+            if self.kick_t >= BLEND_IN and abs((self.phase - base + 0.5) % 1.0 - 0.5) > ENTRY_WINDOW:
+                # Started away from its base (a dodge cannot wait for it): once the move has taken over from the
+                # ginga, the ginga it goes back to is the base's, where the move ends on its feet.
+                self.phase = base
             if self.kick_t >= self.kicks.duration(self.move):
                 if self.feet_now is not None:
                     frame = self.reanchor()

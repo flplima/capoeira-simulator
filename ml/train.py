@@ -25,7 +25,7 @@ import torch
 from torch import nn
 
 from env import GingaEnv
-from env_consts import KICK_TERMS, SIGMA_INIT, SIGMA_ROWS, SIGMA_WARMUP, TERMS
+from env_consts import ENTRY_WINDOW, KICK_TERMS, SIGMA_INIT, SIGMA_ROWS, SIGMA_WARMUP, TERMS
 from env_math import tighten
 from train_log import ends_stats, tolerance_stats
 
@@ -75,7 +75,7 @@ class Agent(nn.Module):
 
 
 def make_env(seed: int, args: argparse.Namespace):
-    return lambda: GingaEnv(seed=seed, max_seconds=40.0, skill=args.skill, focus=args.focus, only=args.only, start_size=args.start_size)
+    return lambda: GingaEnv(seed=seed, max_seconds=40.0, skill=args.skill, focus=args.focus, only=args.only, start_size=args.start_size, shoves=args.shoves, roams=args.roams, window=args.window)
 
 
 def warm_start(agent: Agent, norm: "RunningNorm", path: str, log_std: float) -> None:
@@ -107,6 +107,9 @@ def main() -> None:
     parser.add_argument("--log-std", type=float, default=-2.3, help="exploration noise when starting from --init")
     parser.add_argument("--start-size", type=int, default=0, help="kick size the curriculum starts at (it grows on success)")
     parser.add_argument("--focus", default="", help="a move that gets half of the practice (a new or changed one)")
+    parser.add_argument("--window", type=float, default=ENTRY_WINDOW, help="how far from its base a move may start (cycles; 0.5: at any moment of the ginga)")
+    parser.add_argument("--roams", type=float, default=0.0, help="fastest (m/s) the ginga's spot moves over the floor (0: it stays)")
+    parser.add_argument("--shoves", type=float, default=0.0, help="hardest push (N) a partner gives the body now and then (0: none)")
     parser.add_argument("--only", default="", help="the one move practised (a new kick learned on its own)")
     args = parser.parse_args()
     out = Path(args.out)

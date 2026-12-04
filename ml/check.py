@@ -41,6 +41,8 @@ def main() -> None:
     parser.add_argument("--recover", help="recovery network: fall, get up and carry on instead of starting over")
     parser.add_argument("--push-every", type=float, default=0.0, help="s between shoves (0: none)")
     parser.add_argument("--push", type=float, default=300.0, help="shove force (N), for 0.2 s")
+    parser.add_argument("--now", action="store_true", help="a move starts the moment it is asked for, wherever the ginga is, not at its base")
+    parser.add_argument("--roam", type=float, default=0.0, help="fastest (m/s) the ginga's spot moves over the floor (0: it stays)")
     parser.add_argument("--record", help="save the run to this .npz (t, qpos, target, label) for viz.py")
     args = parser.parse_args()
     brain = Brain(args.checkpoint, args.kicks, args.recover, args.esquiva)
@@ -50,7 +52,7 @@ def main() -> None:
     names = {66.0: "Angola", 90.0: "São Bento Pequeno", 120.0: "São Bento Grande"}
     TOQUES = [(names.get(float(b), f"{b} bpm"), float(b)) for b in args.toques.split(",")]
 
-    env = GingaEnv(max_seconds=1e9, seed=0)
+    env = GingaEnv(max_seconds=1e9, seed=0, roams=args.roam)
     obs, _ = env.reset(options={"phase": 0.0, "bpm": TOQUES[0][1], "moves": False})
     m, d = env.m, env.d
     centre = env.ref.triangle.mean(axis=0)
@@ -83,6 +85,9 @@ def main() -> None:
             else:
                 side = min("rl", key=lambda s: (ENTRY_CENTRE[s] - env.phase) % 1.0)
                 entry = ENTRY_CENTRE[side]
+            if args.now:
+                # From the base that is nearest: the feet are closest to where the move starts.
+                side, entry = ("r" if env.phase < 0.25 or env.phase >= 0.75 else "l"), env.phase
             c.schedule(move, side, entry)
             kicks[move]["asked"] += 1
         if per_push and step % per_push == per_push - 1 and not c.busy:
@@ -91,6 +96,7 @@ def main() -> None:
         was_recovering = c.recover is not None
         # A fall during a kick, or in the ginga before it settled, is that kick's.
         blamed = was_kicking or (settling[0] if settling else None)
+        env.roam()
         action = brain(env, obs)
         env.act(action)
         chest = m.body("chest").id

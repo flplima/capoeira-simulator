@@ -1,12 +1,14 @@
 import { wrap } from "./math";
+import { requestSoon } from "./requests";
 import { PER_POINT, SENSED, Sense } from "./sense";
 import type { LiveGinga } from "./simulation";
 import type { Move } from "./types";
 
-// A player with a few rules instead of a trained network. It keeps its distance and faces the other, and throws
-// a kick now and then, once it has stood still in the ginga for a moment. When it sees a foot of the other leave
-// the floor it gives the other its turn, and when the foot comes up within reach it asks for an esquiva, if one
-// can start in time. It reads the other only through its sense, so a trained player can take its place with the
+// A player with a few rules instead of a trained network. It keeps its distance and faces the other, goes around
+// it between kicks, and throws a kick now and then, once it has stood still in the ginga for a moment. When it
+// sees a foot of the other leave the floor it gives the other its turn, and when the foot comes up within reach
+// it asks for an esquiva, if one can start in time. It reads the other only through its sense, so a trained
+// player can take its place with the
 // same inputs.
 
 /** m between the two players' hips that the player keeps: most kicks pass in front of the other, some graze it. */
@@ -27,12 +29,18 @@ const KICK_EVERY = [6, 5];
 
 /** s after the other's kick before the player's own: at least, and up to this much more. */
 const TURN = [1.5, 2];
-/** An esquiva is asked for when its base is at most this far ahead in the ginga (cycles). */
+/** A dodge is asked for when it can start at most this far ahead in the ginga (cycles). */
 const IN_TIME = 0.3;
 
 /** How hard the player walks and turns for each m and rad it is off. */
 const WALK = 4;
 const TURN_GAIN = 1;
+
+/** How hard the player steps sideways around the other (0 to 1), and the s before its next kick when it stops to stand still. */
+const CIRCLE = 1;
+const SETTLE = 1.5;
+/** s the roda turns one way before it turns the other: both players step to their own left, then to their right. */
+const VOLTA = 20;
 
 /** s of ginga after a move or a fall before the next move: one started on the way back topples the body. */
 const REST = 2;
@@ -54,7 +62,7 @@ export class ScriptedPlayer {
     readonly me: LiveGinga,
     other: LiveGinga,
     readonly random: () => number,
-    readonly moves: { kicks: Move[]; dodge: Move },
+    readonly moves: { kicks: Move[]; dodges: Move[] },
   ) {
     this.sense = new Sense(me, other);
     this.nextKick = me.time + KICK_EVERY[0] * random();
@@ -69,7 +77,7 @@ export class ScriptedPlayer {
   think() {
     const { me } = this;
     const s = this.sense.observe();
-    Object.assign(me.nav, { forward: 0, turn: 0 });
+    Object.assign(me.nav, { forward: 0, side: 0, turn: 0 });
     this.still += me.controlDt;
     if (!s[HIPS + 6] || (me.mode !== "ginga" && me.mode !== "waiting")) return;
     const hips = (me.data.qpos as Float64Array)[1];
@@ -77,19 +85,14 @@ export class ScriptedPlayer {
     if (up(FOOT_LEAVES)) {
       // The other kicks: it is its turn. A kick of the player's own still waiting for its moment is given up.
       this.nextKick = Math.max(this.nextKick, me.time + TURN[0] + TURN[1] * this.random());
-      if (me.pending && me.pending.move !== this.moves.dodge) {
+      if (me.pending && !this.moves.dodges.includes(me.pending.move)) {
         me.pending = null;
         me.notify();
       }
     }
     if (up(FOOT_UP)) {
-      // An esquiva starts from its own base, on the leg the body does it best from: only one that comes soon is
-      // in time for this kick.
-      if (me.mode === "ginga" && this.rested) {
-        const asked = me.request(this.moves.dodge);
-        if (asked && wrap(asked.entry - me.phase) > IN_TIME) me.pending = null;
-        else if (asked) this.dodges++;
-      }
+      // A dodge starts as soon as one stands from the ginga: at once at most moments, a little later at the rest.
+      if (me.mode === "ginga" && this.rested && requestSoon(me, this.moves.dodges, IN_TIME)) this.dodges++;
       return;
     }
     if (me.mode !== "ginga") return;
@@ -100,7 +103,12 @@ export class ScriptedPlayer {
     const bearing = wrap((Math.atan2(s[HIPS], s[HIPS + 2]) + swing) / (2 * Math.PI) + 0.5) * 2 * Math.PI - Math.PI;
     const off = Math.max(Math.abs(distance - APART), Math.abs(bearing));
     this.placed = off < PLACED[this.placed ? 1 : 0];
-    if (!this.placed) {
+    if (this.rested && me.time < this.nextKick - SETTLE) {
+      // Between kicks the players go around each other, facing: each to its own left, or each to its own right.
+      const way = Math.floor(me.time / VOLTA) % 2 ? -1 : 1;
+      Object.assign(me.nav, { forward: clamp(WALK * (distance - APART)), side: way * CIRCLE, turn: clamp(TURN_GAIN * bearing) });
+      this.still = 0;
+    } else if (!this.placed) {
       if (this.rested) Object.assign(me.nav, { forward: clamp(WALK * (distance - APART)), turn: clamp(TURN_GAIN * bearing) });
       this.still = 0;
     } else if (me.time >= this.nextKick && this.still >= STILL && this.rested && s[HIPS + 1] + hips > DOWN) {

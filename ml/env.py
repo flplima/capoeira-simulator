@@ -85,13 +85,18 @@ class GingaEnv(EpisodeReset, RewardTerms, gym.Env):
         focus: str = "",
         only: str = "",
         start_size: int = 0,
+        shoves: float = 0.0,
+        roams: float = 0.0,
+        window: float = ENTRY_WINDOW,
     ):
         """skill: what episodes practise — "ginga" (no kicks), "kicks" (one kick per
         episode, from the ginga and back to it), "esquiva" (the same with an esquiva lateral), "recover" (falling from a lost balance
         — see falls.py — or starting partway, getting up and gingando on), or "all"
         (kicks asked for at random). focus: a move that gets half of the practice; only: the one move practised;
-        start_size: the kick size the curriculum starts at."""
-        self.skill = skill
+        start_size: the kick size the curriculum starts at; shoves: the hardest push (N) a partner gives now and then;
+        roams: the fastest (m/s) the ginga's spot moves over the floor;
+        window: how far from its base a move may start (cycles; 0.5: at any moment of the ginga)."""
+        self.skill, self.shoves, self.roams, self.window = skill, shoves, roams, window
         self.practice = practice_moves(SKILL_MOVES.get(skill, KICK_MOVES), focus, only)
         self.m = mujoco.MjModel.from_xml_path(xml)
         self.d = mujoco.MjData(self.m)
@@ -289,6 +294,8 @@ class GingaEnv(EpisodeReset, RewardTerms, gym.Env):
     # ---- gym API -------------------------------------------------------
     def step(self, action: np.ndarray):
         self.act(action)
+        self.shove()
+        self.roam()
         chest = self.m.body("chest").id
         self.d.xfrc_applied[chest, :3] = self.push_force if self.push_left > 0 else 0.0
         self.push_left = max(self.push_left - 1, 0)
@@ -398,5 +405,5 @@ class GingaEnv(EpisodeReset, RewardTerms, gym.Env):
             self.bpm = self._random_tempo()
         if self.vary_moves and not self.choreo.busy and self.rng.random() < self.control_dt / KICK_EVERY:
             side = "lr"[self.rng.integers(2)]
-            entry = ENTRY_CENTRE[side] + self.rng.uniform(-ENTRY_WINDOW, ENTRY_WINDOW)
+            entry = ENTRY_CENTRE[side] + self.rng.uniform(-self.window, self.window)
             self.choreo.schedule(self.practice[self.rng.integers(len(self.practice))], side, entry)
