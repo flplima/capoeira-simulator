@@ -116,7 +116,7 @@ uv run python kicks.py                                                      # �
 uv run modal run --detach modal_train.py --no-wait --skill all --minutes 240 --out runs/ginga_moves --init runs/ginga_tempo/last.pt --log-std -2.0
 uv run modal run modal_train.py::fetch --run ginga_moves
 # sem o Modal, localmente: uv run python train_mjx.py ... (mesmas opções) ou train.py (PPO na CPU)
-# o que só o train.py sabe (ginga que anda e leva empurrões: --roams, --shoves; golpe em qualquer momento: --window), em 32 núcleos do Modal:
+# o que só o train.py sabe (ginga que anda, leva empurrões e se abaixa a qualquer momento: --roams, --shoves, --ducks; golpe em qualquer momento: --window), em 32 núcleos do Modal:
 uv run modal run --detach modal_cpu.py --out runs/roam_ginga --init runs/ginga_tempo/last.pt --minutes 120 --args "--skill ginga --roams 0.3 --shoves 150 --lr 5e-5"
 # o que se mede em vídeos de rodas (ficam em data/roda): roda_video.py acha os dois jogadores, roda_stats.py mede o jogo;
 # scripts/measure-jogo.ts dá os mesmos números para o jogo do app

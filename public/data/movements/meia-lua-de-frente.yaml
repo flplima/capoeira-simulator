@@ -53,7 +53,7 @@ keyframes:
     hip_r: { flex: 55, abd: 48, rot: 0 }
     knee_r: 12
     ankle_r: 15
-  - t: 0.6
+  - t: 0.65
     label: topo do arco, por fora do rosto
     root: { pitch: -8, roll: 8 }
     torso: { flex: 8, side: 6, twist: 6 }
@@ -64,14 +64,14 @@ keyframes:
     hip_r: { flex: 118, abd: 32 }
     knee_r: 4
     ankle_r: 10
-  - t: 0.78
+  - t: 0.9
     label: passa de fora para dentro
     root: { pitch: -6, roll: 4 }
     torso: { flex: 8, side: 2, twist: 14 }
     head: { side: -2 }
     hip_r: { flex: 112, abd: -8 }
     knee_r: 6
-  - t: 1.0
+  - t: 1.12
     label: acompanha e desce
     root: { pitch: 4, roll: 0 }
     torso: { flex: 12, side: 0, twist: 6 }
@@ -82,6 +82,6 @@ keyframes:
     hip_r: { flex: 55, abd: 12 }
     knee_r: 45
     ankle_r: 10
-  - t: 1.4
+  - t: 1.52
     pose: base_r
     label: volta para a base

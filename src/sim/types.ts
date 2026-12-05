@@ -104,8 +104,8 @@ export interface Choices {
   tempos: number[];
   bins: number;
   moves: Partial<Record<Move, { side: Side; entry: number; wait: number }[][]>>;
-  /** Per dodge, tempo and moment: the side it stands on when started at once (quality 0: it does not). */
-  now?: Partial<Record<Move, { side: Side; quality: number }[][]>>;
+  /** Per dodge, tempo and moment: how well it goes on each side when started at once (0: the body falls). */
+  now?: Partial<Record<Move, Record<Side, number>[][]>>;
 }
 
 export interface ReferenceData {
@@ -116,6 +116,22 @@ export interface ReferenceData {
   feet: number[][];
   triangle: [number, number][];
   kicks: { fps?: number; blendIn: number; blendOut: number; clips: Record<string, KickClip> };
+  /** A duck in the ginga (ml/env_consts.py DUCK_*): how far each joint folds (rad) and the hips drop and go back (m),
+   * the s going down, staying and coming up, and the qpos addresses of each leg's hip, knee and ankle and of the
+   * spine's, the chest's and the neck's flexion. */
+  duck?: {
+    fold: number;
+    trunk: number;
+    chest: number;
+    drop: number;
+    back: number;
+    guard: number[];
+    guarded: number;
+    times: [number, number, number];
+    legs: [number, number, number][];
+    spine: [number, number, number];
+    arms: number[][];
+  };
   /** Falling and getting up (ml/floor.py, env.Floor): the way up from each landing, per side. */
   floor: {
     fps: number;

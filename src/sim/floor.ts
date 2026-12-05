@@ -62,6 +62,7 @@ export function sinking(g: LiveGinga, q: number[]): number {
 /** Losing balance: land on hands and knees (going forwards, or bent far forward), in the queda de quatro
  * (backwards) or the negativa (sideways), as the body faces (Choreography.begin_recover, GingaEnv.lean). */
 export function beginRecover(g: LiveGinga) {
+  g.duck = null;
   g.stuckFor = 0;
   const q = g.data.qpos as Float64Array;
   const v = g.data.qvel as Float64Array;

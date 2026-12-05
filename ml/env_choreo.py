@@ -3,7 +3,26 @@
 import numpy as np
 
 from env_clips import Floor, Kicks, Reference
-from env_consts import ANCHOR_LIMIT, BENT, BLEND_IN, BLEND_OUT, ENTRY_CENTRE, ENTRY_WINDOW, EXTRA_MOVES, FALL_TIME, GRAVITY, KICK_MOVES
+from env_consts import (
+    ANCHOR_LIMIT,
+    BENT,
+    BLEND_IN,
+    BLEND_OUT,
+    DUCK_BACK,
+    DUCK_CHEST,
+    DUCK_DROP,
+    DUCK_FOLD,
+    DUCK_GUARD,
+    DUCK_GUARDED,
+    DUCK_TIMES,
+    DUCK_TRUNK,
+    ENTRY_CENTRE,
+    ENTRY_WINDOW,
+    EXTRA_MOVES,
+    FALL_TIME,
+    GRAVITY,
+    KICK_MOVES,
+)
 from env_math import nlerp, place_pose, place_xz, smoothstep, unplace_xz, yaw_of
 
 
@@ -38,10 +57,41 @@ class Choreography:
         self.feet_now = None  # callable → the feet's floor points (x, z), set by the environment
         self.arms: list[int] = []  # qpos addresses of the shoulders and elbows, set by the environment
         self.sinking = None  # callable: how far (m) a pose's feet, knees or hands are below the floor; set by the environment
+        self.duck_t: float | None = None  # s into a duck in the ginga
+        self.duck_depth = 1.0
+        self.legs: list[tuple[int, int, int]] = []  # qpos addresses of each leg's hip flexion, knee and ankle, set by the environment
+        self.trunk: tuple[int, int, int] = (0, 0, 0)  # and of the spine's, the chest's and the neck's flexion
+        self.guard: list[list[int]] = []  # and of each arm's shoulder (flexion, abduction, rotation) and elbow
 
     @property
     def busy(self) -> bool:
-        return self.move is not None or self.pending is not None or self.recover is not None
+        return self.move is not None or self.pending is not None or self.recover is not None or self.duck_t is not None
+
+    def duck(self, depth: float = 1.0) -> None:
+        """Duck where the body is, at any moment of the ginga: it folds (depth: how far, 1 the whole duck) and comes
+        back up while the feet keep stepping."""
+        if not self.busy:
+            self.duck_t, self.duck_depth = 0.0, depth
+
+    def ducked(self, q: np.ndarray, t: float) -> np.ndarray:
+        """A ginga pose, folded as far as a duck is t seconds in. The hips drop until the lowest foot is on the floor."""
+        down, hold, up = DUCK_TIMES
+        w = self.duck_depth * smoothstep(t / down) * smoothstep((down + hold + up - t) / up)
+        q = q.copy()
+        yaw = yaw_of(q[3:7])
+        q[[0, 2]] -= DUCK_BACK * w * np.array([np.sin(yaw), np.cos(yaw)])
+        for hip, knee, ankle in self.legs:
+            q[hip] += DUCK_FOLD * w
+            q[knee] += 2 * DUCK_FOLD * w
+            q[ankle] -= DUCK_FOLD * w
+        spine, chest, neck = self.trunk
+        q[spine] += DUCK_TRUNK * w * w
+        q[chest] += DUCK_CHEST * w * w
+        q[neck] -= DUCK_CHEST * w * w
+        for arm in self.guard:
+            q[arm] += DUCK_GUARDED * w * (np.array(DUCK_GUARD) - q[arm])
+        q[1] -= DUCK_DROP * w
+        return q if self.sinking is None else q + np.eye(len(q))[1] * self.sinking(q)
 
     def begin_recover(self, onset: np.ndarray, lean: np.ndarray, bent: float = 0.0, sink: float = 0.0) -> None:
         """Losing balance: pick the landing from where the body is going, and place it there.
@@ -54,6 +104,7 @@ class Choreography:
         A trunk already bent far forward (bent, rad: GingaEnv.bent) goes down onto its hands and knees:
         its head is over its hands, and sitting into a negativa from there dives head first.
         sink: the hips' vertical speed (m/s, up positive) — going down, they can't drop faster than falling."""
+        self.duck_t = None
         yaw = yaw_of(onset[3:7])
         c, s = np.cos(yaw), np.sin(yaw)
         side_way, forward = c * lean[0] - s * lean[1], s * lean[0] + c * lean[1]  # in the body's frame: +x left, +z forward
@@ -152,6 +203,8 @@ class Choreography:
         if self.move is None:
             phase = self.phase + ahead / self.ref.period(self.bpm)
             q, v = self.ref.sample(phase, self.bpm)
+            if self.duck_t is not None:
+                q = self.ducked(q, self.duck_t + ahead)
             return q, v, self.ref.feet_at(phase, self.bpm), np.ones(2)
         t = self.kick_t + ahead
         g, gv = self.ref.sample(self.phase, self.bpm)
@@ -194,6 +247,10 @@ class Choreography:
                 self.move = None
             return
         self.since_move += dt
+        if self.duck_t is not None:
+            self.duck_t += dt
+            if self.duck_t >= sum(DUCK_TIMES):
+                self.duck_t = None
         step = dt / self.ref.period(self.bpm)
         if self.pending is not None:
             move, side, entry = self.pending

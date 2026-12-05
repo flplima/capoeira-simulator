@@ -1,4 +1,5 @@
 import { floorClip, land, recoverTarget } from "./floor";
+import { advanceDuck, ducked } from "./duck";
 import { nlerp, placePose, placeXZ, smoothstep, unplaceXZ, wrap } from "./math";
 import { feetAt, sampleReference } from "./reference";
 import type { Move, Placement, Side } from "./types";
@@ -31,7 +32,9 @@ export function target(g: LiveGinga, ahead: number): { q: number[]; feet: number
 export function ownTarget(g: LiveGinga, ahead: number): { q: number[]; feet: number[] } {
   if (!g.move) {
     const phase = g.phase + ahead / g.period;
-    return { q: sampleReference(g, phase, g.bpm, g.refNext), feet: feetAt(g, phase, g.bpm, g.refFeet) };
+    const q = sampleReference(g, phase, g.bpm, g.refNext);
+    if (g.duck) ducked(g, q, g.duck.t + ahead);
+    return { q, feet: feetAt(g, phase, g.bpm, g.refFeet) };
   }
   const base = sampleReference(g, g.phase, g.bpm, g.ginga);
   const gf = feetAt(g, g.phase, g.bpm, g.refFeet);
@@ -95,7 +98,7 @@ export function rotateAroundPivot(g: LiveGinga, dYaw: number, px: number, pz: nu
 
 /** The fastest the ginga's triangle moves over the floor (m/s, within the --roams the ginga network trained with), and how
  * far ahead of the body it may get (m). */
-const ROAM = 0.15;
+const ROAM = 0.2;
 const AHEAD = 0.3;
 
 /** Apply continuous navigation (walk/strafe/turn/orbit) while gingando. */
@@ -177,6 +180,7 @@ export function advanceChoreography(g: LiveGinga, dt: number) {
     }
     return;
   }
+  advanceDuck(g, dt);
   const step = dt / g.period;
   if (g.pending && wrap(g.pending.entry - g.phase) <= step) {
     g.phase = g.pending.entry;

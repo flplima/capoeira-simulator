@@ -120,9 +120,29 @@ SHOVE_FORCE = (0.4, 1.0)
 SHOVE_TIME = (0.1, 0.3)
 
 # A ginga that goes around the roda (GingaEnv.roams is its fastest, in m/s): s it keeps one way, the share of those
-# stretches it stands where it is, its speed as a share of the fastest, and the s after a push that its spot stays
+# stretches it stands where it is, its speed as a share of the fastest, the fastest it turns as it goes (rad for
+# each m: two players 1.6 m apart who go around each other turn 1.25), and the s after a push that its spot stays
 # under the body.
 ROAM_HOLD = (2.0, 5.0)
 ROAM_STILL = 0.4
 ROAM_SPEED = (0.3, 1.0)
+ROAM_TURN = 1.25
 ROAM_FOLLOW = 0.5
+
+# A duck in the ginga (Choreography.duck): the body folds where it is and the feet keep stepping, so it can start at
+# any moment. Each hip and ankle fold by DUCK_FOLD (rad) and each knee by twice that, the trunk bends forward by
+# DUCK_TRUNK at the spine and DUCK_CHEST at the chest, and the neck lifts by DUCK_CHEST to keep the eyes on the
+# partner; s going down, staying down and coming up; the hips drop at most DUCK_DROP (m), as far as the feet reach
+# the floor, and go back DUCK_BACK (m), which keeps the weight where the ginga has it under the trunk's bend. The
+# knees lead and the trunk follows, and both arms come up towards the face: DUCK_GUARD is each arm's shoulder
+# flexion, abduction and rotation and its elbow (rad) in front of the face, and the arms go DUCK_GUARDED of the
+# way there from where the ginga has them (all the way throws the body off its feet).
+DUCK_FOLD = 0.28
+DUCK_TRUNK = 0.42
+DUCK_CHEST = 0.25
+DUCK_TIMES = (0.45, 0.4, 0.7)
+DUCK_DROP = 0.28
+DUCK_BACK = 0.04
+DUCK_GUARD = (1.9, 0.25, 0.0, 1.9)
+DUCK_GUARDED = 0.5
+DUCK_DEPTH = 0.5  # the shallowest duck practised, as a share of the whole one

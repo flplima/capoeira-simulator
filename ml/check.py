@@ -42,6 +42,7 @@ def main() -> None:
     parser.add_argument("--push-every", type=float, default=0.0, help="s between shoves (0: none)")
     parser.add_argument("--push", type=float, default=300.0, help="shove force (N), for 0.2 s")
     parser.add_argument("--now", action="store_true", help="a move starts the moment it is asked for, wherever the ginga is, not at its base")
+    parser.add_argument("--duck-every", type=float, default=0.0, help="s between ducks in the ginga, at whatever moment it is in (0: none)")
     parser.add_argument("--roam", type=float, default=0.0, help="fastest (m/s) the ginga's spot moves over the floor (0: it stays)")
     parser.add_argument("--record", help="save the run to this .npz (t, qpos, target, label) for viz.py")
     args = parser.parse_args()
@@ -67,6 +68,9 @@ def main() -> None:
     asked = 0
     down = False
     per_push = int(args.push_every / env.control_dt) if args.push_every > 0 else 0
+    # An odd number of steps, so the ducks fall on every moment of the ginga in turn.
+    per_duck = int(args.duck_every / env.control_dt) | 1 if args.duck_every > 0 else 0
+    ducks = 0
     record = {"t": [], "qpos": [], "target": [], "label": []}
     falls = []  # per fall: landing, which way the body was going over (as it faced), during a kick?, how it ended
     settling = None  # [move, s]: a kick just ended, and counts as done standing once the ginga has settled
@@ -90,6 +94,9 @@ def main() -> None:
                 side, entry = ("r" if env.phase < 0.25 or env.phase >= 0.75 else "l"), env.phase
             c.schedule(move, side, entry)
             kicks[move]["asked"] += 1
+        if per_duck and step % per_duck == per_duck - 1 and not c.busy:
+            c.duck()
+            ducks += 1
         if per_push and step % per_push == per_push - 1 and not c.busy:
             angle = rng.uniform(-np.pi, np.pi)
             env.push(args.push * np.array([np.cos(angle), np.sin(angle)]))
@@ -186,6 +193,8 @@ def main() -> None:
         )
     for move, k in kicks.items():
         print(f"  {move:18s} asked {k['asked']}, finished standing {k['done']} (still up {KICK_SETTLE:g} s into the ginga), fell during it or before then {k['fell']}")
+    if ducks:
+        print(f"  ducked {ducks} times in the ginga, at whatever moment it was in")
     if falls:
         print("  falls, by landing (how they ended: up = stood and gingou again; head = head or neck hit the floor;")
         print("  dive = going down or just landed, the head 0.3 m below the reference's;")

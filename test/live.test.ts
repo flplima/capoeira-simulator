@@ -38,6 +38,7 @@ interface Sample {
     placement: [number, number, number];
     recover: LiveGinga["recover"];
     sinceRecover: number;
+    duck: LiveGinga["duck"];
   };
   steps: { obs: number[]; action: number[]; qpos: number[] }[];
 }
@@ -62,6 +63,7 @@ describe("live ginga", () => {
         start.placement,
         start.recover,
         start.sinceRecover,
+        start.duck,
       );
       for (const step of steps) {
         const obs = ginga.observe();

@@ -45,6 +45,8 @@ export class LiveGinga {
   move: Move | null = null;
   side: Side = "r";
   kickT = 0;
+  /** A duck in the ginga under way: s into it, and how deep it goes (duck.ts). */
+  duck: { t: number; depth: number } | null = null;
   /** xz shift of the kick reference onto the foot the body stands on (Choreography.anchor). */
   anchor: [number, number] = [0, 0];
   /** A requested kick waiting for its entry phase. */
@@ -178,6 +180,7 @@ export class LiveGinga {
     this.pending = null;
     this.recover = null;
     this.maneuver = null;
+    this.duck = null;
     this.nudgeInput.timer = 0;
     this.pushLeft = 0;
     // Standing again is the ginga's (Brain.reset): no kick or recovery network is still handing back.
@@ -226,7 +229,9 @@ export class LiveGinga {
     placement: Placement = [0, 0, 0],
     recover: LiveGinga["recover"] = null,
     sinceRecover = Infinity,
+    duck: LiveGinga["duck"] = null,
   ) {
+    this.duck = duck && { ...duck };
     this.sinceKick = sinceKick;
     this.sinceRecover = sinceRecover;
     this.mover = (move && this.files.policy.moveNetworks[move]) ?? null;
@@ -251,11 +256,11 @@ export class LiveGinga {
 
   /** Gingando, waiting for the moment to kick, kicking, or down (falling and getting up). */
   get mode(): "ginga" | "waiting" | "kick" | "down" {
-    return this.recover ? "down" : this.move || this.maneuver ? "kick" : this.pending ? "waiting" : "ginga";
+    return this.recover ? "down" : this.move || this.maneuver || this.duck ? "kick" : this.pending ? "waiting" : "ginga";
   }
 
   get busy() {
-    return this.move !== null || this.pending !== null || this.recover !== null || this.maneuver !== null;
+    return this.move !== null || this.pending !== null || this.recover !== null || this.maneuver !== null || this.duck !== null;
   }
 
   /** Trained to fall and get up (with a recovery network and its references). */

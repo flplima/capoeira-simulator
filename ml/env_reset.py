@@ -5,12 +5,14 @@ import numpy as np
 
 from env_consts import (
     ANCHOR_LIMIT,
+    DUCK_DEPTH,
     ENTRY_CENTRE,
     FALL_SPEEDS,
     FALL_TIME,
     GINGA_FIRST,
     LANDINGS,
     ROAM_FOLLOW,
+    ROAM_TURN,
     ROAM_HOLD,
     ROAM_SPEED,
     ROAM_STILL,
@@ -29,8 +31,21 @@ def lift_out_of_floor(model: mujoco.MjModel, data: mujoco.MjData, floor: int) ->
     return max(-deepest, 0.0) + 0.002
 
 
+def duck_joints(m: mujoco.MjModel) -> tuple[list[tuple[int, int, int]], tuple[int, int, int], list[list[int]]]:
+    """The qpos addresses a duck folds (Choreography.legs, trunk and guard)."""
+    address = lambda name: int(m.joint(name).qposadr[0])
+    legs = [(address(f"hip_{s}_flex"), address(f"knee_{s}"), address(f"ankle_{s}")) for s in "lr"]
+    arms = [[address(f"shoulder_{s}_{axis}") for axis in ("flex", "abd", "rot")] + [address(f"elbow_{s}")] for s in "lr"]
+    return legs, (address("spine_flex"), address("chest_flex"), address("neck_flex")), arms
+
+
 class EpisodeReset:
     """GingaEnv.reset and the recovery episodes it can start."""
+
+    def duck(self) -> None:
+        """Practising ducks (GingaEnv.ducks): now and then, at whatever moment the ginga is in, shallow or deep."""
+        if self.ducks and self.rng.random() < self.control_dt / self.ducks:
+            self.choreo.duck(self.rng.uniform(DUCK_DEPTH, 1.0))
 
     def shove(self) -> None:
         """Practising with a partner (GingaEnv.shoves): now and then a push on the chest, from any side, as a kick
@@ -56,8 +71,13 @@ class EpisodeReset:
             angle = self.rng.uniform(-np.pi, np.pi)
             speed = 0.0 if self.rng.random() < ROAM_STILL else self.rng.uniform(*ROAM_SPEED) * self.roams
             self.going = speed * np.array([np.cos(angle), np.sin(angle)])
+            self.turning = speed * self.rng.uniform(-ROAM_TURN, ROAM_TURN)
         self.going_left -= 1
+        # The way it goes turns with it, as for a player who steps around the other while facing it.
+        turn = self.turning * self.control_dt
+        self.going = np.array([[np.cos(turn), -np.sin(turn)], [np.sin(turn), np.cos(turn)]]) @ self.going
         self.choreo.frame[:2] += self.going * self.control_dt
+        self.choreo.frame[2] += turn
 
     def reset(self, *, seed: int | None = None, options: dict | None = None):
         if seed is not None:
@@ -81,7 +101,7 @@ class EpisodeReset:
         self.stuck = 0.0
         self.pool_level = None
         self.from_fall = False  # started from a recorded fall (not on the floor or partway up)
-        self.choreo.move, self.choreo.pending, self.choreo.recover = None, None, None
+        self.choreo.move, self.choreo.pending, self.choreo.recover, self.choreo.duck_t = None, None, None, None
         self.choreo.since_move = np.inf
         self.choreo.frame = np.asarray(options.get("frame", (0.0, 0.0, 0.0)), float)
         if self.skill == "recover" or "recover" in options:

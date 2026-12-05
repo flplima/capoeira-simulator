@@ -1,15 +1,15 @@
 import { wrap } from "./math";
-import { requestSoon } from "./requests";
+import { duck } from "./duck";
+import { requestNow } from "./requests";
 import { PER_POINT, SENSED, Sense } from "./sense";
 import type { LiveGinga } from "./simulation";
-import type { Move } from "./types";
+import type { Move, Side } from "./types";
 
 // A player with a few rules instead of a trained network. It keeps its distance and faces the other, goes around
 // it between kicks, and throws a kick now and then, once it has stood still in the ginga for a moment. When it
 // sees a foot of the other leave the floor it gives the other its turn, and when the foot comes up within reach
-// it asks for an esquiva, if one can start in time. It reads the other only through its sense, so a trained
-// player can take its place with the
-// same inputs.
+// it dodges at once: an esquiva where one stands, else a duck. It reads the other only through its sense, so a
+// trained player can take its place with the same inputs.
 
 /** m between the two players' hips that the player keeps: most kicks pass in front of the other, some graze it. */
 export const APART = 1.8;
@@ -29,8 +29,6 @@ const KICK_EVERY = [6, 5];
 
 /** s after the other's kick before the player's own: at least, and up to this much more. */
 const TURN = [1.5, 2];
-/** A dodge is asked for when it can start at most this far ahead in the ginga (cycles). */
-const IN_TIME = 0.3;
 
 /** How hard the player walks and turns for each m and rad it is off. */
 const WALK = 4;
@@ -40,13 +38,14 @@ const TURN_GAIN = 1;
 const CIRCLE = 1;
 const SETTLE = 1.5;
 /** s the roda turns one way before it turns the other: both players step to their own left, then to their right. */
-const VOLTA = 20;
+const VOLTA = 60;
 
 /** s of ginga after a move or a fall before the next move: one started on the way back topples the body. */
 const REST = 2;
 
 const HIPS = SENSED.indexOf("hips") * PER_POINT;
-const FEET = [SENSED.indexOf("foot_l") * PER_POINT, SENSED.indexOf("foot_r") * PER_POINT];
+const SIDES: Side[] = ["l", "r"];
+const FEET = SIDES.map((side) => SENSED.indexOf(`foot_${side}`) * PER_POINT);
 const clamp = (x: number) => Math.min(Math.max(x, -1), 1);
 
 export class ScriptedPlayer {
@@ -81,8 +80,8 @@ export class ScriptedPlayer {
     this.still += me.controlDt;
     if (!s[HIPS + 6] || (me.mode !== "ginga" && me.mode !== "waiting")) return;
     const hips = (me.data.qpos as Float64Array)[1];
-    const up = (height: number) => FEET.some((o) => s[o + 6] && s[o + 1] + hips > height && Math.hypot(s[o], s[o + 2]) < NEAR);
-    if (up(FOOT_LEAVES)) {
+    const raised = (height: number) => SIDES.find((_, i) => s[FEET[i] + 6] && s[FEET[i] + 1] + hips > height && Math.hypot(s[FEET[i]], s[FEET[i] + 2]) < NEAR);
+    if (raised(FOOT_LEAVES)) {
       // The other kicks: it is its turn. A kick of the player's own still waiting for its moment is given up.
       this.nextKick = Math.max(this.nextKick, me.time + TURN[0] + TURN[1] * this.random());
       if (me.pending && !this.moves.dodges.includes(me.pending.move)) {
@@ -90,9 +89,11 @@ export class ScriptedPlayer {
         me.notify();
       }
     }
-    if (up(FOOT_UP)) {
-      // A dodge starts as soon as one stands from the ginga: at once at most moments, a little later at the rest.
-      if (me.mode === "ginga" && this.rested && requestSoon(me, this.moves.dodges, IN_TIME)) this.dodges++;
+    const foot = raised(FOOT_UP);
+    if (foot) {
+      // The player dodges at once: with an esquiva where one stands from this moment of the ginga, to the side of
+      // the leg that kicks if it can (the kick passes over it there), else by ducking where it is.
+      if (me.mode === "ginga" && this.rested && (requestNow(me, this.moves.dodges, foot) || duck(me))) this.dodges++;
       return;
     }
     if (me.mode !== "ginga") return;

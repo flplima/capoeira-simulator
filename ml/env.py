@@ -64,7 +64,7 @@ from env_consts import (
     tempo_input,
 )
 from env_math import quat_matrix, yaw_matrix, yaw_of
-from env_reset import EpisodeReset
+from env_reset import EpisodeReset, duck_joints
 from env_reward import RewardTerms
 
 
@@ -88,6 +88,7 @@ class GingaEnv(EpisodeReset, RewardTerms, gym.Env):
         shoves: float = 0.0,
         roams: float = 0.0,
         window: float = ENTRY_WINDOW,
+        ducks: float = 0.0,
     ):
         """skill: what episodes practise — "ginga" (no kicks), "kicks" (one kick per
         episode, from the ginga and back to it), "esquiva" (the same with an esquiva lateral), "recover" (falling from a lost balance
@@ -95,8 +96,9 @@ class GingaEnv(EpisodeReset, RewardTerms, gym.Env):
         (kicks asked for at random). focus: a move that gets half of the practice; only: the one move practised;
         start_size: the kick size the curriculum starts at; shoves: the hardest push (N) a partner gives now and then;
         roams: the fastest (m/s) the ginga's spot moves over the floor;
-        window: how far from its base a move may start (cycles; 0.5: at any moment of the ginga)."""
-        self.skill, self.shoves, self.roams, self.window = skill, shoves, roams, window
+        window: how far from its base a move may start (cycles; 0.5: at any moment of the ginga);
+        ducks: s between two ducks in the ginga, on average (0: none)."""
+        self.skill, self.shoves, self.roams, self.window, self.ducks = skill, shoves, roams, window, ducks
         self.practice = practice_moves(SKILL_MOVES.get(skill, KICK_MOVES), focus, only)
         self.m = mujoco.MjModel.from_xml_path(xml)
         self.d = mujoco.MjData(self.m)
@@ -107,6 +109,7 @@ class GingaEnv(EpisodeReset, RewardTerms, gym.Env):
         self.ground_sites = [self.m.site(n).id for n in GROUND_SITES]
         self.ground_clear = np.array([KNEE_CLEAR if n.startswith("knee") else 0.0 for n in GROUND_SITES])
         self.choreo.sinking = self._sinking
+        self.choreo.legs, self.choreo.trunk, self.choreo.guard = duck_joints(self.m)
         self.choreo.arms = [
             int(self.m.jnt_qposadr[j]) for j in range(self.m.njnt) if self.m.joint(j).name.startswith(("shoulder", "elbow"))
         ]
@@ -296,6 +299,7 @@ class GingaEnv(EpisodeReset, RewardTerms, gym.Env):
         self.act(action)
         self.shove()
         self.roam()
+        self.duck()
         chest = self.m.body("chest").id
         self.d.xfrc_applied[chest, :3] = self.push_force if self.push_left > 0 else 0.0
         self.push_left = max(self.push_left - 1, 0)

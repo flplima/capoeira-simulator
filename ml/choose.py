@@ -41,6 +41,7 @@ def main() -> None:
     parser.add_argument("--esquiva", help="esquiva network")
     parser.add_argument("--out", default="data/choices.json")
     parser.add_argument("--size", type=int, help="kick size level (kicks.py AMPLITUDES index; default the full kick)")
+    parser.add_argument("--at-once", action="store_true", help="only the dodges' table of starts at once; every move keeps its choices")
     parser.add_argument("--only", help="comma-separated moves to choose for; the others keep their choices")
     parser.add_argument("--legs", action="append", default=[], help="move:side:bpm, that move kicks only with that leg from that tempo up (e.g. martelo:l:110)")
     args = parser.parse_args()
@@ -86,7 +87,7 @@ def main() -> None:
     # Moves without a network this time keep the choices they had.
     old = json.loads(Path(args.out).read_text()) if Path(args.out).exists() else {}
     table: dict = {"tempos": TEMPOS, "bins": BINS, "moves": old.get("moves", {}) if old.get("tempos") == TEMPOS and old.get("bins") == BINS else {}}
-    for move in moves:
+    for move in [] if args.at_once else moves:
         rows = []
         for bpm in TEMPOS:
             row = []
@@ -147,7 +148,8 @@ def main() -> None:
             sides = "".join(c["side"] for c in row)
             print(f"{move:8s} {bpm:5.0f} bpm  legs by request moment: {sides}  mean quality {np.mean([c['quality'] for c in row]):.2f}")
         table["moves"][move] = rows
-    # A dodge cannot always wait for its base: which side stands when it starts at once, at each moment.
+    # A dodge cannot always wait for its base: how well it goes on each side when it starts at once, at each moment
+    # (0: the body falls).
     table["now"] = old.get("now", {}) if table["moves"] else {}
     for move in (move for move in moves if move in DODGES):
         rows = []
@@ -155,11 +157,10 @@ def main() -> None:
             tempos = [float(np.clip(bpm + near, MIN_BPM, MAX_BPM)) for near in AROUND]
             row = []
             for b in range(BINS):
-                worst = {side: min(at_once(move, side, (b + part) / BINS, tempo) for tempo in tempos for part in (0.0, 0.5)) for side in "rl"}
-                side = max(worst, key=worst.get)
-                row.append({"side": side, "quality": round(worst[side], 4)})
+                row.append({side: round(min(at_once(move, side, (b + part) / BINS, tempo) for tempo in tempos for part in (0.0, 0.5)), 4) for side in "rl"})
             rows.append(row)
-            print(f"{move:8s} {bpm:5.0f} bpm  at once, by moment: {''.join(c['side'] if c['quality'] else '-' for c in row)}")
+            for side in "rl":
+                print(f"{move:8s} {bpm:5.0f} bpm  at once to the {side}, by moment: {''.join(side if c[side] else '-' for c in row)}")
         table["now"][move] = rows
     json.dump(table, open(args.out, "w"), indent=1)
     print(f"→ {args.out}")

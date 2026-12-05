@@ -23,20 +23,22 @@ function at<T>(g: LiveGinga, choices: Choices, table: T[][]) {
   return { row: table[t], bin: Math.floor(wrap(g.phase) * choices.bins) % choices.bins };
 }
 
-/** Ask for a dodge as soon as one stands: the first of `moves` that ml/choose.py found standing when started at
- * this moment of the ginga, else at the next moment one does, at most `ahead` cycles from now. Null when none
- * does, or while another move is under way. */
-export function requestSoon(g: LiveGinga, moves: Move[], ahead: number) {
+/** Ask for a dodge that starts at once: the first of `moves` that ml/choose.py found standing when started at this
+ * moment of the ginga, to the side asked for if one stands there, else to either. Null when none does, or while
+ * another move is under way. */
+export function requestNow(g: LiveGinga, moves: Move[], toward?: Side) {
   const choices = g.files.reference.choices;
   if (g.busy || !choices?.now) return null;
-  for (let later = 0; later / choices.bins <= ahead; later++) {
+  const either: Side[] = ["r", "l"];
+  for (const sides of toward ? [[toward], either] : [either]) {
     for (const move of moves) {
       const table = choices.now[move];
       if (!table || !g.available(move)) continue;
       const { row, bin } = at(g, choices, table);
-      const choice = row[(bin + later) % choices.bins];
-      if (choice.quality) {
-        g.pending = { move, side: choice.side, entry: later ? ((bin + later) % choices.bins) / choices.bins : wrap(g.phase) };
+      const stands: Record<Side, number> = row[bin];
+      const side = sides.reduce((best: Side, other: Side) => (stands[other] > stands[best] ? other : best));
+      if (stands[side]) {
+        g.pending = { move, side, entry: wrap(g.phase) };
         g.notify();
         return g.pending;
       }

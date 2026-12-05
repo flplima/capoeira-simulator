@@ -40,6 +40,14 @@ from env_consts import (
     BENT,
     BLEND_IN,
     BLEND_OUT,
+    DUCK_BACK,
+    DUCK_CHEST,
+    DUCK_DROP,
+    DUCK_FOLD,
+    DUCK_GUARD,
+    DUCK_GUARDED,
+    DUCK_TIMES,
+    DUCK_TRUNK,
     EFFECTORS,
     FALL_TIME,
     FRAME_SKIP,
@@ -129,6 +137,19 @@ def main() -> None:
         "qpos": [np.round(q, 5).ravel().tolist() for q in ref.qpos],
         "feet": [np.round(f, 5).ravel().tolist() for f in ref.feet],
         "triangle": ref.triangle.tolist(),
+        "duck": {
+            "fold": DUCK_FOLD,
+            "trunk": DUCK_TRUNK,
+            "chest": DUCK_CHEST,
+            "drop": DUCK_DROP,
+            "back": DUCK_BACK,
+            "guard": DUCK_GUARD,
+            "guarded": DUCK_GUARDED,
+            "times": DUCK_TIMES,
+            "legs": env.choreo.legs,
+            "spine": env.choreo.trunk,
+            "arms": env.choreo.guard,
+        },
         "kicks": {
             "blendIn": BLEND_IN,
             "blendOut": BLEND_OUT,
@@ -178,7 +199,7 @@ def main() -> None:
     # where the body is), and partway up from a negativa and from hands and knees.
     samples = []
     cases = [(66.0, None, None, {}), (120.0, None, None, {}), (90.0, "martelo", "r", {}), (78.0, "bencao", "l", {})]
-    cases += [(84.0, "esquiva", "r", {}), (104.0, "esquiva", "l", {})]
+    cases += [(84.0, "esquiva", "r", {}), (104.0, "esquiva", "l", {}), (90.0, "duck", None, {})]
     # A kick and an esquiva ending within the three compared steps: the triangle moves to the feet
     # (Choreography.reanchor).
     cases += [(96.0, "esquiva", "l", {"kick_t": env.choreo.kicks.duration("esquiva") - 12 * env.control_dt - 0.05, "frame": (0.2, 0.1, 0.4)})]
@@ -195,6 +216,11 @@ def main() -> None:
         brain.reset()
         for _ in range(12 if move else 40):
             obs, *_ = env.step(brain(env, obs))
+        if move == "duck":
+            # A duck on its way down, started in the ginga's back step.
+            env.choreo.duck(0.8)
+            for _ in range(6):
+                obs, *_ = env.step(brain(env, env._observe()))
         if move in ("fall", "landing"):
             env.choreo.begin_recover(env.d.qpos.copy(), env.lean() + np.array([0.3, 0.1]), env.bent(), float(env.d.qvel[1]))
             for _ in range(3 if move == "fall" else int(FALL_TIME / env.control_dt) - 1):
@@ -218,6 +244,7 @@ def main() -> None:
             "placement": c.frame.tolist(),
             "recover": r and {"move": r["move"], "side": r["side"], "t": r["t"], "onset": r["onset"].tolist(), "place": r["place"].tolist(), "sink": r.get("sink", 0.0)},
             "sinceRecover": min(brain.since_recover, 1e9),
+            "duck": None if c.duck_t is None else {"t": c.duck_t, "depth": c.duck_depth},
         }
         mujoco.mj_forward(m, env.d)
         steps = []
