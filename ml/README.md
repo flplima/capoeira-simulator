@@ -143,6 +143,32 @@ O golpe que o outro escolheu não é informado: tem de ser lido no corpo.
 uv run python clears.py              # qual esquiva livra de qual golpe, e até quando ela pode começar → data/clears.json
 ```
 
+O jogador é uma rede pequena por cima das redes do corpo. O `jogo_env.py`
+é o jogo em que ela aprende: a cada 0,09 s cada jogador escolhe seguir na
+ginga, abaixar, esquivar para um lado ou dar um dos golpes, e para onde a
+ginga anda. As regras do corpo ficam as do jogador com regras do app (só
+sai da ginga descansado, para antes de chutar, e o golpe só sai se o
+jogador insistir nele até começar). Além do que percebe do outro, o
+jogador lembra de quem é a vez: há quanto tempo viu um pé do outro sair do
+chão, ou deu o próprio golpe. Ganha quem passa um golpe perto do outro sem
+tocar e quem esquiva de um golpe assim depois que ele começou (tem de ler
+o golpe, não adivinhar); perde quem é tocado e quem esquiva sem golpe no
+ar.
+
+Sozinho, o self-play não descobre a esquiva: aprende a chutar sem parar.
+Por isso o `teach_player.py` ensina primeiro, por imitação, as regras do
+jogador do app (manter a distância, rodear, esquivar para o lado do pé
+que sobe, chutar na sua vez); na rodada seguinte a rede joga metade dos
+jogos e as regras dizem o que fariam ali. O `train_player.py` continua
+daí por self-play: a mesma rede joga dos dois lados, na CPU, sem física.
+
+```bash
+uv run python teach_player.py --rules --minutes 10                  # como as regras jogam sozinhas
+uv run python teach_player.py --out runs/player_taught              # ensina as regras à rede
+uv run python train_player.py --out runs/player1 --init runs/player_taught/last.pt --warm 20 --minutes 15   # self-play; log.jsonl diz como os jogos vão
+uv run python train_player.py --eval runs/player1/last.pt --minutes 10
+```
+
 Para dividir o trabalho entre agentes do Claude Code, `.claude/agents/` tem o
 **trainer** (treina, testa, exporta; não edita código) e o **reviewer** (julga
 o movimento em imagens e no navegador; só lê), e `.agents/skills/` tem os

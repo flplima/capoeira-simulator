@@ -1,4 +1,4 @@
-// How a jogo between two scripted players goes: the same LiveGinga bodies and players the browser runs
+// How a jogo between two players goes (scripted, or trained with --player): the same LiveGinga bodies and players the browser runs
 // (src/sim/jogo.ts), without the rendering. Per toque, over several jogos: how often a body falls or loses its
 // balance, how many kicks are thrown, and for each kick whether the kicking leg reached the other's head or
 // trunk, whether the other was in an esquiva, and how near the leg came; and for each fall what the body was doing
@@ -9,11 +9,13 @@
 //
 //   npx --yes tsx@4.19.2 scripts/measure-jogo.ts                       # 5 jogos of 60 s at 72, 90 and 120 bpm
 //   npx --yes tsx@4.19.2 scripts/measure-jogo.ts --jogos 10 --seconds 60 --bpm 90
+//   npx --yes tsx@4.19.2 scripts/measure-jogo.ts --player ml/runs/player_taught1/player.json   # a trained player (ml/export_player.py) in the scripted one's place
 //
 // The table goes to stderr and the counts, as JSON, to stdout.
 import { readFile } from "node:fs/promises";
 import load from "@mujoco/mujoco";
 import { Jogo } from "../src/sim/jogo";
+import type { PlayerNet } from "../src/sim/learned";
 import { LiveGinga } from "../src/sim/simulation";
 import type { LiveFiles } from "../src/sim/types";
 
@@ -40,6 +42,7 @@ const files: LiveFiles = {
   weights: new Float32Array(new Uint8Array(await read("policy.bin")).buffer),
   reference: JSON.parse((await read("reference.json")).toString()),
 };
+const net: PlayerNet | undefined = option("player") ? JSON.parse((await readFile(option("player")!)).toString()) : undefined;
 const mujoco = await load();
 
 /** A small seeded generator (mulberry32), so two runs play the same jogos. */
@@ -83,7 +86,7 @@ for (const bpm of BPMS) {
   for (let j = 0; j < JOGOS; j++) {
     const players: [LiveGinga, LiveGinga] = [new LiveGinga(mujoco, files), new LiveGinga(mujoco, files)];
     for (const g of players) g.bpm = bpm;
-    const jogo = new Jogo(players, seeded(7 + j));
+    const jogo = new Jogo(players, seeded(7 + j), net);
     const kick = [null, null] as ({ move: string; nearest: number; dodged: boolean } | null)[];
     const down = [false, false];
     const doing = ["ginga", "ginga"];

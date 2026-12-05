@@ -1,4 +1,5 @@
 import { OFFERED } from "../offered";
+import { LearnedPlayer, type PlayerNet } from "./learned";
 import { APART, ScriptedPlayer } from "./player";
 import { settle } from "./balance";
 import { reanchor } from "./choreography";
@@ -8,7 +9,7 @@ import type { LiveGinga } from "./simulation";
 import type { Move } from "./types";
 
 // The jogo: two bodies face to face in the roda, solid to each other (together.ts), each played by a
-// ScriptedPlayer that sees the other.
+// ScriptedPlayer that sees the other, or by a trained network (LearnedPlayer) when one is given.
 
 /** How a player answers a kick, the first that fits the moment. */
 const DODGES: Move[] = ["esquiva", "cocorinha"];
@@ -18,13 +19,14 @@ const MIRROR = 0.5;
 const FOLLOW = 0.5;
 
 export class Jogo {
-  readonly scripts: [ScriptedPlayer, ScriptedPlayer];
+  readonly scripts: (ScriptedPlayer | LearnedPlayer)[];
   readonly physics: Together;
   private follow = 0;
 
   constructor(
     readonly players: [LiveGinga, LiveGinga],
     random: () => number = Math.random,
+    net?: PlayerNet,
   ) {
     const kicks = OFFERED.flatMap((o) => (o.kind === "move" && !DODGES.includes(o.id as Move) && players[0].available(o.id) ? [o.id as Move] : []));
     players.forEach((g, p) => {
@@ -32,7 +34,8 @@ export class Jogo {
       g.reset(wrap(players[0].phase + p * MIRROR));
     });
     this.physics = new Together(players);
-    this.scripts = [new ScriptedPlayer(players[0], players[1], random, { kicks, dodges: DODGES }), new ScriptedPlayer(players[1], players[0], random, { kicks, dodges: DODGES })];
+    const moves = { kicks, dodges: DODGES };
+    this.scripts = players.map((g, p) => (net ? new LearnedPlayer(g, players[1 - p], random, moves, net) : new ScriptedPlayer(g, players[1 - p], random, moves)));
   }
 
   /** One control step of both bodies while paused. */
