@@ -146,3 +146,9 @@ DUCK_BACK = 0.04
 DUCK_GUARD = (1.9, 0.25, 0.0, 1.9)
 DUCK_GUARDED = 0.5
 DUCK_DEPTH = 0.5  # the shallowest duck practised, as a share of the whole one
+
+
+def references(variant: str = "") -> dict:
+    """GingaEnv's reference files: the shipped ones, or a set under trial named <file>_<variant>.npz."""
+    tail = f"_{variant}" if variant else ""
+    return {"reference": f"data/ginga_ref{tail}.npz", "kicks": f"data/kicks{tail}.npz", "esquiva": f"data/esquiva{tail}.npz", "floor": f"data/floor{tail}.npz"}

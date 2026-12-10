@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import NamedTuple
 
 import jax
@@ -10,7 +11,7 @@ import mujoco
 import numpy as np
 
 from env_clips import Floor, Kicks, Reference
-from env_consts import BENT, FALL_SPEEDS, LANDINGS, MOVES
+from env_consts import BENT, FALL_SPEEDS, LANDINGS, MOVES, references
 from mjx_math import nlerp
 
 
@@ -48,18 +49,15 @@ class RefTables(NamedTuple):
     falls_place: jax.Array       # (P, 4, 3) float32
 
 
-def build_ref_tables(
-    m: mujoco.MjModel,
-    reference_path: str = "data/ginga_ref.npz",
-    kicks_path: str = "data/kicks.npz",
-    esquiva_path: str = "data/esquiva.npz",
-    floor_path: str = "data/floor.npz",
-    falls_path: str = "data/falls.npz",
-) -> RefTables:
-    ref = Reference(reference_path, m)
-    kicks = Kicks([kicks_path, esquiva_path], m)
-    floor = Floor(floor_path, m)
-    falls = dict(np.load(falls_path))
+def build_ref_tables(m: mujoco.MjModel, variant: str = "") -> RefTables:
+    """The reference files as tables: the shipped ones, or a set under trial (env_consts.references). The recorded
+    falls are that set's own when it has them (falls.py --variant), else the shipped ones."""
+    paths = references(variant)
+    own_falls = Path(f"data/falls_{variant}.npz")
+    ref = Reference(paths["reference"], m)
+    kicks = Kicks([paths["kicks"], paths["esquiva"]], m)
+    floor = Floor(paths["floor"], m)
+    falls = dict(np.load(own_falls if variant and own_falls.exists() else "data/falls.npz"))
 
     n_moves = len(MOVES)
     n_levels = len(kicks.amplitudes)

@@ -8,10 +8,10 @@ moment, at the leg and entry choose.py found for the tempo, and only if the play
 starts (any other choice gives it up, as when the other kicks first), and an esquiva only where one stands from this moment
 of the ginga, else a duck.
 
-What a player earns: a kick that passes close to the other without touching it, a dodge started once the other's
-kick is under way (it has to read the kick, not guess it), and more when that kick then passes close; it loses for
-being touched by a kick (a kick that touches earns its kicker nothing), for a dodge started while the other is not
-kicking, for bodies inside each other, and for standing nearer or further than the jogo is played at.
+What a player earns: a kick that passes close to the other without touching it and that the other dodged (so it
+pays to kick when the other can answer), a dodge started once the other's kick is under way (it has to read the
+kick, not guess it), and more when that kick then passes close; both lose for a kick that touches, and a player
+loses for a dodge started while the other is not kicking, for bodies inside each other, and for standing nearer or further than the jogo is played at.
 """
 
 import json
@@ -37,15 +37,17 @@ EPISODE = 30.0  # s of jogo
 REST = 2.0  # s of ginga after a move before the next
 STILL = 0.6  # s standing still before a kick
 ROAM = 0.2  # m/s, the fastest the ginga's triangle moves (src/sim/choreography.ts)
+PACE = 0.5  # the share of that speed and of its turning a player walks at: moves started from a faster walk topple the body
 SPIN = 1.15  # rad/s it turns at most, as the swing leg is in the air
 TEMPOS = (66.0, 125.0)
 APART = (1.4, 2.4)  # m between the players as a jogo starts
 ASKEW = 0.4  # rad a player may face off the other as it starts
 
-LIFTED = 0.3  # m: a foot of the other seen this high has left the ginga
+LIFTED = 0.45  # m: a foot of the other seen this high has left the ginga (its back step reaches 0.37 at the slow toques)
 TURN = 3.5  # s the other's turn lasts once its foot was seen off the floor
 AGAIN = 7.0  # s it lasts after the player's own kick, unless the other kicks meanwhile: the two take turns
 FEET = [SENSED.index(f"foot_{side}") * PER_POINT for side in "lr"]
+HIPS = SENSED.index("hips") * PER_POINT
 
 CLOSE = 0.3  # m: a kick passing this near the other's body is a kick that asks for a dodge
 KEEP = (1.6, 2.0)  # m between the hips that costs nothing
@@ -140,7 +142,8 @@ class JogoEnv:
         reward[p] += EARN["answer" if self.answers[p] else "idle"]
 
     def _walk(self, p: int, nav: np.ndarray) -> None:
-        """One control step of the player's feet: standing still for a kick, then asking for it; else walking."""
+        """One control step of the player's feet: standing still for a kick, then asking for it; else walking, once
+        rested (walking on the way back from a move topples the body)."""
         choreo = self.roda.players[p]
         self.since[p] = 0.0 if choreo.busy and not self.waiting(p) else self.since[p] + STEP
         if self.wind[p] is not None:
@@ -150,9 +153,9 @@ class JogoEnv:
                 pick = self._row(choreo, self.choices["moves"][move])
                 choreo.schedule(move, pick["side"], pick["entry"])
             return
-        if choreo.busy:
+        if choreo.busy or self.since[p] < REST:
             return
-        forward, side, turn = np.clip(nav, -1.0, 1.0)
+        forward, side, turn = PACE * np.clip(nav, -1.0, 1.0)
         x, z, yaw = choreo.frame
         speed = ROAM / max(np.hypot(forward, side), 1.0) * STEP
         choreo.frame = np.array([
@@ -173,11 +176,11 @@ class JogoEnv:
                 self.count["kicks"] += 1
                 if kick["nearest"] < 0:
                     self.count["hit"] += 1
-                    reward[1 - p] += EARN["hit"]
+                    reward += EARN["hit"]
                 elif kick["nearest"] < CLOSE:
                     self.count["close"] += 1
                     self.count["dodged"] += kick["dodged"]
-                    reward[p] += EARN["close"]
+                    reward[p] += EARN["close"] * kick["dodged"]
                     reward[1 - p] += EARN["dodged"] * kick["dodged"]
                 else:
                     self.count["wide"] += 1

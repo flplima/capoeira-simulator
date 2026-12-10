@@ -6,6 +6,7 @@ import type { OrbitControls as OrbitControlsImpl } from "three/examples/jsm/cont
 import { CapoeiraContext } from "../context";
 import type { Playback } from "../playback";
 import { Jogo } from "../sim/jogo";
+import type { PlayerNet } from "../sim/learned";
 import { loadLive } from "../sim/loader";
 import { LiveGinga } from "../sim/simulation";
 import { berimbau } from "../music/berimbau";
@@ -24,6 +25,9 @@ const SIMULATION = `${import.meta.env.BASE_URL}data/sim/ginga/`;
 const PARTNER_PAINT = { corda: "#3f7fd0" };
 
 /** Loads the live simulation and drives the rig from it every frame, in step with the machine. */
+/** The trained players the URL can ask for (?players=), and the file each is in. */
+const PLAYERS: Record<string, string> = { learned: "player.json", early: "player-early.json" };
+
 function Capoeirista({ playback, rig, partnerRig, markers }: { playback: Playback; rig: Rig; partnerRig: Rig; markers: Markers }) {
   const actor = CapoeiraContext.useActorRef();
   const speed = CapoeiraContext.useSelector((s) => s.context.speed);
@@ -62,11 +66,27 @@ function Capoeirista({ playback, rig, partnerRig, markers }: { playback: Playbac
     if (!sim || !wantsJogo) return;
     const partner = new LiveGinga(sim.mujoco, sim.files);
     Object.assign(partner, { ...settings.current, bpm: sim.bpm });
-    const jogo = new Jogo([sim, partner]);
-    playback.jogo = jogo;
+    // With ?players=learned the two are played by the trained player network instead of the scripted rules (which
+    // play if the network fails to load); with ?players=early, by that network with the one that reads a kick in
+    // its wind-up, so the dodge starts before the foot is up.
+    let jogo: Jogo | null = null;
+    let cancelled = false;
+    const start = (net?: PlayerNet) => {
+      if (cancelled) return;
+      jogo = new Jogo([sim, partner], Math.random, net);
+      playback.jogo = jogo;
+    };
+    const file = PLAYERS[new URLSearchParams(location.search).get("players") ?? ""];
+    if (file) {
+      fetch(`${SIMULATION}${file}`)
+        .then((r) => r.json())
+        .then(start, () => start());
+    } else start();
     return () => {
+      cancelled = true;
       playback.jogo = null;
-      jogo.end(playback.sim === sim);
+      if (jogo) jogo.end(playback.sim === sim);
+      else partner.dispose();
     };
   }, [playback, sim, wantsJogo]);
   useEffect(() => {

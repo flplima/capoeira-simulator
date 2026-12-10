@@ -118,6 +118,9 @@ uv run modal run modal_train.py::fetch --run ginga_moves
 # sem o Modal, localmente: uv run python train_mjx.py ... (mesmas opções) ou train.py (PPO na CPU)
 # o que só o train.py sabe (ginga que anda, leva empurrões e se abaixa a qualquer momento: --roams, --shoves, --ducks; golpe em qualquer momento: --window), em 32 núcleos do Modal:
 uv run modal run --detach modal_cpu.py --out runs/roam_ginga --init runs/ginga_tempo/last.pt --minutes 120 --args "--skill ginga --roams 0.3 --shoves 150 --lr 5e-5"
+# a ginga também treina a retomada depois de um golpe: handbacks.py grava o estado do corpo quando a rede do golpe devolve o controle, e --handbacks começa daí uma parte dos episódios
+uv run python handbacks.py runs/roam_ginga/last.pt --kicks runs/ginga_moves/last.pt --esquiva runs/esquiva/last.pt   # → data/handbacks.npz
+uv run modal run --detach modal_cpu.py --out runs/handback_ginga --init runs/roam_ginga/last.pt --minutes 120 --args "--skill ginga --handbacks 0.3 --roams 0.3 --shoves 150 --lr 5e-5"
 # o que se mede em vídeos de rodas (ficam em data/roda): roda_video.py acha os dois jogadores, roda_stats.py mede o jogo;
 # scripts/measure-jogo.ts dá os mesmos números para o jogo do app
 uv run python check.py runs/ginga_moves/last.pt                              # quedas, deriva, por toque
@@ -151,9 +154,10 @@ sai da ginga descansado, para antes de chutar, e o golpe só sai se o
 jogador insistir nele até começar). Além do que percebe do outro, o
 jogador lembra de quem é a vez: há quanto tempo viu um pé do outro sair do
 chão, ou deu o próprio golpe. Ganha quem passa um golpe perto do outro sem
-tocar e quem esquiva de um golpe assim depois que ele começou (tem de ler
-o golpe, não adivinhar); perde quem é tocado e quem esquiva sem golpe no
-ar.
+tocar, se o outro esquivou (vale chutar quando o outro pode responder), e
+quem esquiva de um golpe assim depois que ele começou (tem de ler o golpe,
+não adivinhar); os dois perdem quando um golpe toca, e perde quem esquiva
+sem golpe no ar.
 
 Sozinho, o self-play não descobre a esquiva: aprende a chutar sem parar.
 Por isso o `teach_player.py` ensina primeiro, por imitação, as regras do
@@ -167,6 +171,26 @@ uv run python teach_player.py --rules --minutes 10                  # como as re
 uv run python teach_player.py --out runs/player_taught              # ensina as regras à rede
 uv run python train_player.py --out runs/player1 --init runs/player_taught/last.pt --warm 20 --minutes 15   # self-play; log.jsonl diz como os jogos vão
 uv run python train_player.py --eval runs/player1/last.pt --minutes 10
+uv run python export_player.py runs/player_taught/last.pt ../public/data/sim/ginga/player.json   # a rede e as regras do corpo, para o app
+(cd .. && npx --yes tsx@4.19.2 scripts/measure-jogo.ts --player public/data/sim/ginga/player.json)   # o jogo dela na física do app
+```
+
+No app, `?players=learned` na URL põe essa rede no lugar dos jogadores com regras. Os dois tipos de jogador
+andam a metade da velocidade máxima da ginga: golpes e esquivas que saem de uma ginga andando mais rápido
+derrubam o corpo (em 12 minutos de jogo, 22 quedas na velocidade cheia e 3 na metade).
+
+A esquiva pelo pé que sobe chega atrasada: o golpe leva 0,3 a 0,5 s do pé levantado até o ponto mais alto, e a
+esquiva leva 0,75 s para chegar embaixo. O `tell.py` ensina uma rede pequena a ler o golpe na preparação (0,6 a
+0,9 s antes de o pé sair do chão), a partir do que um jogador já vê do outro, e com qual perna ele vem. Ela aprende
+com jogos gravados na física do app: ensinada só com os clipes, vê golpe em toda ginga. O jogador treinado esquiva
+quando ela avisa (o `tell` do arquivo do jogador). No app, `?players=early` põe esse jogador
+(`player-early.json`) no lugar: em 30 jogos de um minuto, 96 % dos golpes ganham esquiva (65 % sem ela), e a
+cabeça desce 0,4 s antes do ponto mais alto do golpe, não 0,4 s depois; em troca, cai e encosta um pouco mais.
+
+```bash
+(cd .. && npx --yes tsx@4.19.2 scripts/record-senses.ts ml/runs/tell/senses.bin --jogos 120 --player public/data/sim/ginga/player.json)   # o que cada jogador vê, e o que o outro fazia
+uv run python tell.py --senses runs/tell/senses.bin --out runs/tell                 # a rede, e com quanta antecedência ela lê o golpe
+uv run python export_player.py runs/player_taught/last.pt ../public/data/sim/ginga/player-early.json runs/tell/tell.pt   # o jogador com ela
 ```
 
 Para dividir o trabalho entre agentes do Claude Code, `.claude/agents/` tem o

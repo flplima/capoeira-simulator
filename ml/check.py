@@ -22,6 +22,7 @@ import numpy as np
 
 from brain import Brain
 from env import GingaEnv
+from env_consts import references
 from env_consts import DIVE, DIVE_UNTIL, DODGES, ENTRY_CENTRE, FALL_TIME, FRAME_SKIP, KICK_MOVES, KICK_SETTLE, LOST, MIN_PACE, STUCK
 from env_math import place_xz
 
@@ -45,6 +46,7 @@ def main() -> None:
     parser.add_argument("--duck-every", type=float, default=0.0, help="s between ducks in the ginga, at whatever moment it is in (0: none)")
     parser.add_argument("--roam", type=float, default=0.0, help="fastest (m/s) the ginga's spot moves over the floor (0: it stays)")
     parser.add_argument("--record", help="save the run to this .npz (t, qpos, target, label) for viz.py")
+    parser.add_argument("--variant", default="", help="a set of references under trial (env_consts.references; default: the shipped ones)")
     args = parser.parse_args()
     brain = Brain(args.checkpoint, args.kicks, args.recover, args.esquiva)
     asking = args.moves.split(",") if args.moves else (KICK_MOVES if args.kicks else []) + (DODGES if args.esquiva else [])
@@ -53,7 +55,7 @@ def main() -> None:
     names = {66.0: "Angola", 90.0: "São Bento Pequeno", 120.0: "São Bento Grande"}
     TOQUES = [(names.get(float(b), f"{b} bpm"), float(b)) for b in args.toques.split(",")]
 
-    env = GingaEnv(max_seconds=1e9, seed=0, roams=args.roam)
+    env = GingaEnv(max_seconds=1e9, seed=0, roams=args.roam, **references(args.variant))
     obs, _ = env.reset(options={"phase": 0.0, "bpm": TOQUES[0][1], "moves": False})
     m, d = env.m, env.d
     centre = env.ref.triangle.mean(axis=0)

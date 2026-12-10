@@ -64,12 +64,13 @@ TO_GINGA = 0.35
 
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--ginga", default="data/ginga_ref.npz", help="the ginga the ways up return to (another file for a reference under trial)")
     parser.add_argument("--out", default="data/floor.npz")
     args = parser.parse_args()
     clips = json.load(open("data/floor_clips.json"))
     channels = clips["channels"]
     fps = clips["fps"]
-    ginga = np.load("data/ginga_ref.npz")["qpos"][GINGA_TEMPO]
+    ginga = np.load(args.ginga)["qpos"][GINGA_TEMPO]
     out = {}
     for move in MOVES:
         clip = way_up(clips, move)

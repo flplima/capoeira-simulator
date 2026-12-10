@@ -15,6 +15,7 @@ import numpy as np
 
 from brain import Brain
 from env import GingaEnv
+from env_consts import references
 
 PUSH_EVERY = 2.5  # s, on average
 PUSH_FORCE = (120.0, 450.0)  # N
@@ -28,9 +29,10 @@ def main() -> None:
     parser.add_argument("--count", type=int, default=3000)
     parser.add_argument("--size", type=int, default=2, help="kick size level asked for")
     parser.add_argument("--out", default="data/falls.npz")
+    parser.add_argument("--variant", default="", help="a set of references under trial (env_consts.references; default: the shipped ones)")
     args = parser.parse_args()
     brain = Brain(args.checkpoint, args.kicks)
-    env = GingaEnv(max_seconds=1e9, seed=0, skill="all" if args.kicks else "ginga")
+    env = GingaEnv(max_seconds=1e9, seed=0, skill="all" if args.kicks else "ginga", **references(args.variant))
     env.choreo.kicks.level = args.size
     rng = np.random.default_rng(0)
     saved = {"qpos": [], "qvel": [], "phase": [], "bpm": []}

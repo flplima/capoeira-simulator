@@ -34,6 +34,7 @@ import torch
 
 from brain import HANDBACK, MOVE_HANDBACK, Brain
 from env import GingaEnv
+from env_consts import references
 from env_consts import (
     ACTION_SCALE,
     ALLOWED_CONTACT,
@@ -80,6 +81,7 @@ def main() -> None:
     parser.add_argument("--recover", help="recovery network checkpoint")
     parser.add_argument("--esquiva", help="esquiva network checkpoint")
     parser.add_argument("--size", type=int, help="kick size level to ship (kicks.py AMPLITUDES index; default the full kick)")
+    parser.add_argument("--variant", default="", help="a set of references under trial (env_consts.references; default: the shipped ones)")
     args = parser.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -102,7 +104,7 @@ def main() -> None:
         }
     (out / "policy.bin").write_bytes(np.concatenate(blobs).tobytes())
 
-    env = GingaEnv(max_seconds=1e9, seed=0)
+    env = GingaEnv(max_seconds=1e9, seed=0, **references(args.variant))
     m = env.m
     if args.size is not None:
         env.choreo.kicks.level = args.size

@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
@@ -20,4 +21,7 @@ export default defineConfig({
     rollupOptions: { input: { main: "index.html", sheet: "sheet.html" } },
   },
   preview: { port },
+  // The physics tests take seconds each, and several times that on a busy machine: a short limit fails them there
+  // for no fault of theirs.
+  test: { testTimeout: 30_000 },
 });

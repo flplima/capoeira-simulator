@@ -6,12 +6,14 @@ import { APART } from "../src/sim/player";
 import { LiveGinga } from "../src/sim/simulation";
 import type { LiveFiles } from "../src/sim/types";
 
-// Two bodies in the roda, each played by a scripted player that sees the other (src/sim/jogo.ts).
+// Two bodies in the roda, each played by a scripted player that sees the other, or by the trained player network
+// (src/sim/jogo.ts).
 
 const dir = new URL("../public/data/sim/ginga/", import.meta.url);
 const read = (name: string) => readFile(new URL(name, dir));
 
-async function jogo(bpm: number) {
+/** A jogo of two scripted players, or of two played by a trained network (a file of the app's). */
+async function jogo(bpm: number, player?: string) {
   const files: LiveFiles = {
     xml: (await read("humanoid.xml")).toString(),
     policy: JSON.parse((await read("policy.json")).toString()),
@@ -23,7 +25,7 @@ async function jogo(bpm: number) {
   for (const g of players) g.bpm = bpm;
   let seed = 3;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  return new Jogo(players, random);
+  return new Jogo(players, random, player ? JSON.parse((await read(player)).toString()) : undefined);
 }
 
 const hips = (g: LiveGinga) => Array.from((g.data.qpos as Float64Array).subarray(0, 3));
@@ -57,6 +59,42 @@ describe("the jogo", () => {
     expect(second.kicks).toBeGreaterThan(0);
     expect(first.dodges + second.dodges).toBeGreaterThan(0);
   }, 120_000);
+
+  it("is played by the trained network too: both kick, and a kick coming is answered with a dodge", async () => {
+    const game = await jogo(90, "player.json");
+    const dt = game.players[0].controlDt;
+    for (let t = 0; t < 90; t += dt) game.update(dt, 90, null);
+    const [first, second] = game.scripts;
+    expect(first.kicks).toBeGreaterThan(0);
+    expect(second.kicks).toBeGreaterThan(0);
+    expect(first.dodges + second.dodges).toBeGreaterThan(0);
+  }, 180_000);
+
+  it("reads a kick in its wind-up with the early player: most dodges start before the other's foot is up", async () => {
+    const game = await jogo(90, "player-early.json");
+    const dt = game.players[0].controlDt;
+    const DODGES = ["esquiva", "esquiva-baixa", "cocorinha"];
+    const low = (g: LiveGinga) => g.duck !== null || (g.move !== null && DODGES.includes(g.move));
+    /** The higher of a body's feet (m). */
+    const foot = (g: LiveGinga) => Math.max(...["foot_l", "foot_r"].map((name) => (g.data.geom_xpos as Float64Array)[g.model.geom(name).id * 3 + 1]));
+    const was = [false, false];
+    let dodges = 0;
+    let early = 0;
+    for (let t = 0; t < 90; t += dt) {
+      game.update(dt, 90, null);
+      game.players.forEach((g, p) => {
+        const now = low(g);
+        if (now && !was[p]) {
+          dodges++;
+          // The scripted rule waits for a foot 0.5 m up; a dodge that starts under that read the kick coming.
+          if (foot(game.players[1 - p]) < 0.5) early++;
+        }
+        was[p] = now;
+      });
+    }
+    expect(dodges).toBeGreaterThan(3);
+    expect(early / dodges).toBeGreaterThan(0.6);
+  }, 180_000);
 
   it("has solid bodies: a bênção thrown from close lands on the other and moves it", async () => {
     const game = await jogo(90);

@@ -30,12 +30,14 @@ const KICK_EVERY = [6, 5];
 /** s after the other's kick before the player's own: at least, and up to this much more. */
 const TURN = [1.5, 2];
 
-/** How hard the player walks and turns for each m and rad it is off. */
+/** How hard the player walks and turns for each m and rad it is off, up to PACE of the ginga's fastest: moves
+ * started from a faster walk topple the body (24 falls in 12 minutes of jogo at full speed, 7 at half). */
+const PACE = 0.5;
 const WALK = 4;
 const TURN_GAIN = 1;
 
 /** How hard the player steps sideways around the other (0 to 1), and the s before its next kick when it stops to stand still. */
-const CIRCLE = 1;
+const CIRCLE = PACE;
 const SETTLE = 1.5;
 /** s the roda turns one way before it turns the other: both players step to their own left, then to their right. */
 const VOLTA = 60;
@@ -46,7 +48,7 @@ const REST = 2;
 const HIPS = SENSED.indexOf("hips") * PER_POINT;
 const SIDES: Side[] = ["l", "r"];
 const FEET = SIDES.map((side) => SENSED.indexOf(`foot_${side}`) * PER_POINT);
-const clamp = (x: number) => Math.min(Math.max(x, -1), 1);
+const clamp = (x: number) => PACE * Math.min(Math.max(x, -1), 1);
 
 export class ScriptedPlayer {
   readonly sense: Sense;

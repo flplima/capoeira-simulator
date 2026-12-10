@@ -17,11 +17,27 @@ export interface PlayerNet {
   mean: number[];
   std: number[];
   clip: number;
-  layers: { weight: number[][]; bias: number[] }[];
+  layers: Layer[];
   /** Control steps between two decisions; s of ginga before a move; s still before a kick; m a foot of the other is
-   * off the floor at; s the other's turn lasts after its foot was up, and after the player's own kick. */
-  rules: { decide: number; rest: number; still: number; lifted: number; turn: number; again: number };
+   * off the floor at; s the other's turn lasts after its foot was up, and after the player's own kick; the share of the
+   * ginga's fastest walk the player uses. */
+  rules: { decide: number; rest: number; still: number; lifted: number; turn: number; again: number; pace: number };
+  /** A network that reads a kick of the other in its wind-up (ml/tell.py), from the sense alone: that one is coming,
+   * and with the right leg. The player dodges on its word, before the foot is up. */
+  tell?: { mean: number[]; std: number[]; threshold: number; layers: Layer[] };
 }
+
+type Layer = { weight: number[][]; bias: number[] };
+
+/** A network's output for its inputs: ELU between its layers. */
+const forward = (layers: Layer[], inputs: number[]) =>
+  layers.reduce((x, { weight, bias }, l) => {
+    const last = l === layers.length - 1;
+    return weight.map((row, o) => {
+      const sum = row.reduce((total, w, i) => total + w * x[i], bias[o]);
+      return !last && sum < 0 ? Math.expm1(sum) : sum;
+    });
+  }, inputs);
 
 const FEET = (["l", "r"] as Side[]).map((side) => SENSED.indexOf(`foot_${side}`) * PER_POINT);
 
@@ -72,7 +88,8 @@ export class LearnedPlayer {
       const { move } = this.wind;
       this.wind = null;
       if (me.request(move)) this.kicks++;
-    } else if (!me.busy) {
+    } else if (!me.busy && this.since >= rules.rest) {
+      // Walking on the way back from a move topples the body.
       const [forward, side, turn] = this.walk;
       Object.assign(me.nav, { forward, side, turn });
     }
@@ -85,20 +102,17 @@ export class LearnedPlayer {
     const dodging = me.duck !== null || (me.move !== null && this.moves.dodges.includes(me.move));
     const angle = 2 * Math.PI * wrap(me.phase);
     const own = [+kicking, +dodging, +waiting, +(this.wind !== null), Math.min(this.since, rules.rest) / rules.rest, Math.min(this.turn, rules.turn) / rules.turn, Math.sin(angle), Math.cos(angle)];
-    let x = [...s, ...own].map((v, i) => Math.min(Math.max((v - net.mean[i]) / net.std[i], -net.clip), net.clip));
-    net.layers.forEach(({ weight, bias }, l) => {
-      const last = l === net.layers.length - 1;
-      x = weight.map((row, o) => {
-        const sum = row.reduce((total, w, i) => total + w * x[i], bias[o]);
-        return !last && sum < 0 ? Math.expm1(sum) : sum;
-      });
-    });
+    const x = forward(
+      net.layers,
+      [...s, ...own].map((v, i) => Math.min(Math.max((v - net.mean[i]) / net.std[i], -net.clip), net.clip)),
+    );
     const n = net.choices.length;
-    this.walk = x.slice(n).map((v) => Math.min(Math.max(v, -1), 1));
+    this.walk = x.slice(n).map((v) => rules.pace * Math.min(Math.max(v, -1), 1));
     const top = Math.max(...x.slice(0, n));
     const odds = x.slice(0, n).map((v) => Math.exp(v - top));
     let draw = this.random() * odds.reduce((a, b) => a + b);
-    const choice = net.choices[odds.findIndex((p) => (draw -= p) < 0)] ?? net.choices[0];
+    const coming = dodging ? null : this.told(s);
+    const choice = coming ? `esquiva:${coming}` : (net.choices[odds.findIndex((p) => (draw -= p) < 0)] ?? net.choices[0]);
     let held = this.wind !== null || waiting;
     if (held && !this.isKick(choice)) {
       // A kick is held until it starts: any other choice gives it up.
@@ -112,5 +126,16 @@ export class LearnedPlayer {
     if (choice === "ginga" || this.since < rules.rest || held || me.busy) return;
     if (this.isKick(choice)) this.wind = { move: choice as Move, left: rules.still };
     else if ((choice !== "duck" && requestNow(me, this.moves.dodges, choice.slice(-1) as Side)) || duck(me)) this.dodges++;
+  }
+
+  /** The leg a kick of the other is coming with, as the tell network reads it in what the player senses. */
+  private told(s: Float64Array): Side | null {
+    const { tell } = this.net;
+    if (!tell) return null;
+    const [word, right] = forward(
+      tell.layers,
+      Array.from(s, (v, i) => (v - tell.mean[i]) / tell.std[i]),
+    );
+    return word > Math.log(tell.threshold / (1 - tell.threshold)) ? (right > 0 ? "r" : "l") : null;
   }
 }

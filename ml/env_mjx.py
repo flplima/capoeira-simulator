@@ -31,10 +31,11 @@ class MjxGingaEnv(MjxTarget, MjxReset, MjxStep):
         impl: str = "jax",
         focus: str = "",
         only: str = "",
+        variant: str = "",
     ):
         self.skill = skill
         self.m, self.mx = load_mjx_model(xml, impl=impl, strong_arms=(skill == "recover"))
-        self.tables = build_ref_tables(self.m)
+        self.tables = build_ref_tables(self.m, variant)
         self.control_dt = float(self.m.opt.timestep * FRAME_SKIP)
         self.max_steps = int(max_seconds / self.control_dt)
 

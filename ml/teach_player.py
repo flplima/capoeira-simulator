@@ -3,10 +3,11 @@
 
     uv run python teach_player.py --out runs/player_taught      # → last.pt, for train_player.py --init
     uv run python teach_player.py --rules --minutes 10          # how the rules themselves play
+    uv run python teach_player.py --tell runs/tell/tell.pt --out runs/player_tell   # the rules dodge on the tell network's word
 
 The rules: keep APART from the other, facing it, going around it; dodge to the side of a foot of the other that
 comes up within reach; from a rested ginga, placed, once the other's turn is over, ask for a kick now and then and hold it until it
-starts, unless the other's foot leaves the floor first. They
+starts, unless the other's foot leaves the floor first, or it goes down or out of reach. They
 have no memory, so the network can learn them from its own inputs. After a first round played by the rules, the
 network plays half of the jogos and the rules say what they would have done there (DAgger).
 """
@@ -22,11 +23,14 @@ import torch
 import jogo_env
 from jogo_env import CHOICES, DECIDE, KICKS, REST, TURN, JogoEnv, summary
 from roda import STEP
-from train import RunningNorm
+from sense import SIZE
+from train import RunningNorm, mlp
 from train_player import Player, save
 
 APART = 1.8  # m between the hips the player keeps
-PLACED = (0.25, 0.5)  # m off APART and rad off facing the other within which it kicks
+PLACED = (0.15, 0.5)  # m off APART and rad off facing the other within which it kicks
+REACH = 0.3  # m off APART within which a kick asked for is still held
+DOWN = 0.55  # m: the other's hips this low are in a dodge or on the floor, and it is not kicked at
 FOOT_UP = 0.5  # m: a foot of the other this high and within NEAR is a kick coming
 NEAR = 1.5  # m on the floor from the player's hips
 WAIT = 2.5  # s a placed, rested player waits for its kick, on average
@@ -34,6 +38,16 @@ WALK = 4.0  # how hard it walks for each m it is off
 CIRCLE = 1.0  # how hard it steps sideways around the other
 
 FEET = dict(zip("lr", jogo_env.FEET))
+TELL: dict = {}  # the network that reads a kick in its wind-up (tell.py), when the rules dodge on its word
+
+
+def told(seen: np.ndarray) -> str | None:
+    """The leg a kick of the other is coming with, as the tell network reads it; None if it reads none."""
+    if not TELL:
+        return None
+    with torch.no_grad():
+        word, right = torch.sigmoid(TELL["net"](torch.from_numpy(((seen - TELL["mean"]) / TELL["std"]).astype(np.float32))[None]))[0]
+    return ("r" if right > 0.5 else "l") if word > TELL["threshold"] else None
 
 
 def rules(env: JogoEnv, p: int) -> np.ndarray:
@@ -46,13 +60,14 @@ def rules(env: JogoEnv, p: int) -> np.ndarray:
     to, distance = other - (x, z), float(np.linalg.norm(other - env.roda.d.qpos[[p * nq, p * nq + 2]]))
     bearing = (np.arctan2(to[0], to[1]) - yaw + np.pi) % (2 * np.pi) - np.pi
     likely = np.zeros(len(CHOICES))
-    foot = raised(FOOT_UP)
+    foot = raised(FOOT_UP) or (None if env.dodging(p) else told(seen))
     held, mine = env.wind[p] is not None or env.waiting(p), env.turn[p] >= TURN
     placed = abs(distance - APART) < PLACED[0] and abs(bearing) < PLACED[1]
+    up = seen[jogo_env.HIPS + 6] and seen[jogo_env.HIPS + 1] + hips > DOWN
     if foot:
         likely[CHOICES.index(f"esquiva:{foot}")] = 1.0
-    elif mine and (held or (env.since[p] >= REST and not choreo.busy and placed)):
-        # A kick asked for is held until it starts; a new one comes now and then.
+    elif mine and up and (abs(distance - APART) < REACH if held else env.since[p] >= REST and not choreo.busy and placed):
+        # A kick asked for is held until it starts, while the other stays up and in reach; a new one comes now and then.
         likely[[CHOICES.index(kick) for kick in KICKS]] = (1.0 if held else DECIDE * STEP / WAIT) / len(KICKS)
     likely[0] = 1.0 - likely.sum()
     return np.concatenate([likely, np.clip([WALK * (distance - APART), CIRCLE, bearing], -1.0, 1.0)])
@@ -85,6 +100,8 @@ def play(seed: int, decisions: int, taught: dict | None) -> tuple[np.ndarray, np
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="runs/player_taught")
+    parser.add_argument("--tell", help="a tell network (tell.py): the rules dodge as soon as it reads a kick coming, before the foot is up")
+    parser.add_argument("--apart", type=float, default=APART, help="m between the hips the rules keep (a trial of a closer jogo)")
     parser.add_argument("--rules", action="store_true", help="play --minutes of jogos by the rules and say how they went, instead of teaching")
     parser.add_argument("--minutes", type=float, default=10)
     parser.add_argument("--rounds", type=int, default=8)
@@ -92,6 +109,11 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--epochs", type=int, default=4, help="over everything gathered so far, each round")
     args = parser.parse_args()
+    globals()["APART"] = args.apart
+    if args.tell:
+        saved = torch.load(args.tell, weights_only=False)
+        TELL.update(saved, net=mlp(SIZE, 2, hidden=(64, 64)))
+        TELL["net"].load_state_dict(saved["net"])
     if args.rules:
         print(json.dumps(summary(play(1000, round(args.minutes * 60 / (DECIDE * STEP)), None)[2])))
         return

@@ -65,6 +65,7 @@ def main() -> None:
     parser.add_argument("--patience", type=int, default=100, help="early-stop iterations without improvement at max curriculum (0 disables)")
     parser.add_argument("--focus", default="", help="a move that gets half of the practice (a new or changed one)")
     parser.add_argument("--only", default="", help="the one move practised (a new kick learned on its own)")
+    parser.add_argument("--variant", default="", help="a set of references under trial (env_consts.references; default: the shipped ones)")
     parser.add_argument("--gated", action="store_true", help="sizes grow only on success, never on the clock")
     parser.add_argument("--mirror", action="store_true", help="add the left-right symmetry loss: a mirrored observation gets the mirrored action, so each move learns both legs at once")
     parser.add_argument("--cache-dir", default="", help="persistent JAX XLA compilation cache directory")
@@ -84,7 +85,7 @@ def main() -> None:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    env = MjxGingaEnv(skill=args.skill, max_seconds=40.0, impl=args.impl, focus=args.focus, only=args.only)
+    env = MjxGingaEnv(skill=args.skill, max_seconds=40.0, impl=args.impl, focus=args.focus, only=args.only, variant=args.variant)
     obs_size, act_size = env.obs_size, env.act_size
     mirror = mirror_maps(env.m) if args.mirror else None
 

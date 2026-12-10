@@ -20,6 +20,7 @@ whose weight hangs outside the foot can't be held by any controller.
 """
 
 import json
+import sys
 
 import mujoco
 import numpy as np
@@ -214,7 +215,9 @@ def plant(
 def main() -> None:
     clips = json.load(open("data/clips.json"))
     channels = clips["channels"]
-    ginga = np.load("data/ginga_ref.npz")["qpos"]
+    # The ginga the moves grow out of, and where they go: other files than the defaults for a reference under trial.
+    source, target = (sys.argv[1:] + ["data/ginga_ref.npz", "data/kicks.npz"][len(sys.argv[1:]) :])[:2]
+    ginga = np.load(source)["qpos"]
     out = {}
     for name in KICKS:
         clip = clips[name]
@@ -287,7 +290,7 @@ def main() -> None:
                     f"kicking toe up to {max(kick_toe):.2f} m, arm–head clearance {arm_clearance(qpos) * 100:.1f} cm"
                 )
         out[f"{name}_duration"] = np.array(duration)
-    np.savez("data/kicks.npz", fps=clips["fps"] / SLOW, kicks=np.array(KICKS), amplitudes=np.array(AMPLITUDES), **out)
+    np.savez(target, fps=clips["fps"] / SLOW, kicks=np.array(KICKS), amplitudes=np.array(AMPLITUDES), **out)
 
 
 if __name__ == "__main__":

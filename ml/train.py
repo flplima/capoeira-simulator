@@ -25,7 +25,7 @@ import torch
 from torch import nn
 
 from env import GingaEnv
-from env_consts import ENTRY_WINDOW, KICK_TERMS, SIGMA_INIT, SIGMA_ROWS, SIGMA_WARMUP, TERMS
+from env_consts import ENTRY_WINDOW, KICK_TERMS, SIGMA_INIT, SIGMA_ROWS, SIGMA_WARMUP, TEMPO_SKEW, TERMS, references
 from env_math import tighten
 from train_log import ends_stats, tolerance_stats
 
@@ -75,7 +75,15 @@ class Agent(nn.Module):
 
 
 def make_env(seed: int, args: argparse.Namespace):
-    return lambda: GingaEnv(seed=seed, max_seconds=40.0, skill=args.skill, focus=args.focus, only=args.only, start_size=args.start_size, shoves=args.shoves, roams=args.roams, window=args.window, ducks=args.ducks)
+    def make() -> GingaEnv:
+        env = GingaEnv(seed=seed, max_seconds=40.0, skill=args.skill, focus=args.focus, only=args.only, start_size=args.start_size, shoves=args.shoves, roams=args.roams, window=args.window, ducks=args.ducks, falls=args.falls, **references(args.variant))
+        env.handbacks = args.handbacks
+        env.tempo_skew = args.tempo_skew
+        if args.variant:
+            env.handback_file = f"data/handbacks_{args.variant}.npz"
+        return env
+
+    return make
 
 
 def warm_start(agent: Agent, norm: "RunningNorm", path: str, log_std: float) -> None:
@@ -109,8 +117,12 @@ def main() -> None:
     parser.add_argument("--focus", default="", help="a move that gets half of the practice (a new or changed one)")
     parser.add_argument("--window", type=float, default=ENTRY_WINDOW, help="how far from its base a move may start (cycles; 0.5: at any moment of the ginga)")
     parser.add_argument("--ducks", type=float, default=0.0, help="s between two ducks in the ginga, on average (0: none)")
+    parser.add_argument("--variant", default="", help="a set of references under trial: data/ginga_ref_<variant>.npz, kicks_, esquiva_ and floor_ (default: the shipped ones)")
+    parser.add_argument("--falls", default="data/falls.npz", help="the recorded falls a recover run starts from (falls.py)")
+    parser.add_argument("--handbacks", type=float, default=0.0, help="share of the ginga's episodes that start where a kick or esquiva network handed back (handbacks.py)")
     parser.add_argument("--roams", type=float, default=0.0, help="fastest (m/s) the ginga's spot moves over the floor (0: it stays)")
     parser.add_argument("--shoves", type=float, default=0.0, help="hardest push (N) a partner gives the body now and then (0: none)")
+    parser.add_argument("--tempo-skew", type=float, default=TEMPO_SKEW, help="how the tempo is drawn: above 1 favours slow tempos, below 1 fast ones (to polish what falls at São Bento Grande)")
     parser.add_argument("--only", default="", help="the one move practised (a new kick learned on its own)")
     args = parser.parse_args()
     out = Path(args.out)

@@ -1,5 +1,7 @@
 """Starting an episode of GingaEnv: a ginga, a kick or esquiva (or its entry), a recorded fall, a landing pose or a way up."""
 
+from pathlib import Path
+
 import mujoco
 import numpy as np
 
@@ -19,6 +21,7 @@ from env_consts import (
     SHOVE_EVERY,
     SHOVE_FORCE,
     SHOVE_TIME,
+    TEMPO_SKEW,
 )
 from env_math import place_pose
 
@@ -41,6 +44,11 @@ def duck_joints(m: mujoco.MjModel) -> tuple[list[tuple[int, int, int]], tuple[in
 
 class EpisodeReset:
     """GingaEnv.reset and the recovery episodes it can start."""
+
+    handbacks = 0.0  # share of a ginga run's episodes that start from a recorded hand-back (train.py --handbacks)
+    tempo_skew = TEMPO_SKEW  # how the tempo is drawn (train.py --tempo-skew): above 1 favours slow, below 1 fast
+    handback_file = "data/handbacks.npz"  # the recorded hand-backs (handbacks.py); a set under trial has its own
+    handback_pool: dict | None = None
 
     def duck(self) -> None:
         """Practising ducks (GingaEnv.ducks): now and then, at whatever moment the ginga is in, shallow or deep."""
@@ -104,6 +112,8 @@ class EpisodeReset:
         self.choreo.move, self.choreo.pending, self.choreo.recover, self.choreo.duck_t = None, None, None, None
         self.choreo.since_move = np.inf
         self.choreo.frame = np.asarray(options.get("frame", (0.0, 0.0, 0.0)), float)
+        if self.skill == "ginga" and self.rng.random() < self.handbacks and self._reset_handback():
+            return self._observe(), {}
         if self.skill == "recover" or "recover" in options:
             if self._reset_recover(options):
                 return self._observe(), {}
@@ -149,6 +159,23 @@ class EpisodeReset:
         mujoco.mj_forward(self.m, self.d)
         self.steps = 0
         return self._observe(), {}
+
+    def _reset_handback(self) -> bool:
+        """Start where a kick or esquiva network handed the body back to the ginga (handbacks.py); False without
+        that recording."""
+        if self.handback_pool is None:
+            path = Path(self.handback_file)
+            self.handback_pool = dict(np.load(path)) if path.exists() else {}
+        pool = self.handback_pool
+        if not pool:
+            return False
+        i = int(self.rng.integers(len(pool["qpos"])))
+        self.d.qpos[:], self.d.qvel[:] = pool["qpos"][i], pool["qvel"][i]
+        self.phase, self.bpm = float(pool["phase"][i]), float(pool["bpm"][i])
+        self.choreo.frame, self.choreo.since_move = pool["frame"][i].copy(), float(pool["since"][i])
+        mujoco.mj_forward(self.m, self.d)
+        self.steps = 0
+        return True
 
     def _reset_recover(self, options: dict) -> bool:
         """Start a recovery-practice episode; True when the state is already set (a fall from the pool).

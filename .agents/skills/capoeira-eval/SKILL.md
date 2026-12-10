@@ -66,6 +66,7 @@ uv run modal run --detach modal_train.py --no-wait --skill <ginga|kicks|esquiva|
   --out runs/<out> --init runs/<checkpoint>.pt --minutes 15 --steps 100e6 [--lr 5e-5] [--log-std -2.3] \
   [--gpu A100-40GB --envs 4096]   # another GPU than the L4, with the environments its memory takes
   [--mirror]                      # kicks and esquiva: symmetry loss, a mirrored observation gets the mirrored action, both legs at once
+  [--variant <name>]              # a set of references under trial: data/ginga_ref_<name>.npz, kicks_, esquiva_, floor_ (train.py, check.py, choose.py and export_web.py take it too)
 
 # Local fallback (CPU/GPU on this Mac)
 mkdir -p runs/<out>

@@ -54,7 +54,6 @@ from env_consts import (
     STRONG_ARMS,
     STUCK,
     TEMPO_CHANGE_EVERY,
-    TEMPO_SKEW,
     TERMS,
     TROUBLE_DROP,
     TROUBLE_TILT,
@@ -360,7 +359,7 @@ class GingaEnv(EpisodeReset, RewardTerms, gym.Env):
 
     def _random_tempo(self) -> float:
         """Slow tempos are drawn more often: the long, low Angola ginga is the hardest to keep on the triangle."""
-        return float(MIN_BPM + (MAX_BPM - MIN_BPM) * self.rng.random() ** TEMPO_SKEW)
+        return float(MIN_BPM + (MAX_BPM - MIN_BPM) * self.rng.random() ** self.tempo_skew)
 
     def _attempt(self, ok: bool) -> None:
         """Count a kick at the current curriculum size; move up once 75 % of recent ones end standing."""

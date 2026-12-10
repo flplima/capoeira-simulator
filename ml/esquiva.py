@@ -26,6 +26,7 @@ pose need not reach them once its feet are planted and its weight balanced.
 """
 
 import json
+import sys
 
 import mujoco
 import numpy as np
@@ -40,7 +41,9 @@ from reference import TRIANGLE, arm_clearance, d, fix_arms, m
 def main() -> None:
     clips = json.load(open("data/esquiva_clip.json"))
     channels, fps = clips["channels"], clips["fps"]
-    ginga = np.load("data/ginga_ref.npz")["qpos"][GINGA_TEMPO]
+    # The ginga the moves grow out of, and where they go: other files than the defaults for a reference under trial.
+    source, target = (sys.argv[1:] + ["data/ginga_ref.npz", "data/esquiva.npz"][len(sys.argv[1:]) :])[:2]
+    ginga = np.load(source)["qpos"][GINGA_TEMPO]
     out = {}
     for move_name, spec in DODGE_SPECS.items():
         clip = clips[spec["clip"]]
@@ -88,7 +91,7 @@ def main() -> None:
                     f"arm–head {arm_clearance(qpos) * 100:.1f} cm"
                 )
             out[f"{move_name}_duration"] = np.array(duration * SLOW)
-    np.savez("data/esquiva.npz", fps=fps / SLOW, moves=np.array(list(DODGE_SPECS.keys())), amplitudes=np.array(AMPLITUDES), **out)
+    np.savez(target, fps=fps / SLOW, moves=np.array(list(DODGE_SPECS.keys())), amplitudes=np.array(AMPLITUDES), **out)
 
 
 if __name__ == "__main__":

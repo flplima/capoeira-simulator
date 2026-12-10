@@ -24,6 +24,7 @@ import numpy as np
 
 from brain import Brain
 from env import GingaEnv
+from env_consts import references
 from env_consts import DODGES, ENTRY_CENTRE, ENTRY_WINDOW, FRAME_SKIP, KICK_MOVES, MAX_BPM, MIN_BPM
 
 TEMPOS = [60.0, 78.0, 96.0, 114.0, 130.0]
@@ -44,13 +45,14 @@ def main() -> None:
     parser.add_argument("--at-once", action="store_true", help="only the dodges' table of starts at once; every move keeps its choices")
     parser.add_argument("--only", help="comma-separated moves to choose for; the others keep their choices")
     parser.add_argument("--legs", action="append", default=[], help="move:side:bpm, that move kicks only with that leg from that tempo up (e.g. martelo:l:110)")
+    parser.add_argument("--variant", default="", help="a set of references under trial (env_consts.references; default: the shipped ones)")
     args = parser.parse_args()
     brain = Brain(args.checkpoint, args.kicks, esquiva=args.esquiva)
     moves = (KICK_MOVES if args.kicks else []) + (DODGES if args.esquiva else [])
     if args.only:
         moves = [move for move in moves if move in args.only.split(",")]
     legs = {move: (side, float(bpm)) for move, side, bpm in (rule.split(":") for rule in args.legs)}
-    env = GingaEnv(max_seconds=1e9, seed=0)
+    env = GingaEnv(max_seconds=1e9, seed=0, **references(args.variant))
     m, d = env.m, env.d
     if args.size is not None:
         env.choreo.kicks.level = args.size
