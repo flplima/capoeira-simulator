@@ -10,6 +10,7 @@
 //   npx --yes tsx@4.19.2 scripts/measure-jogo.ts                       # 5 jogos of 60 s at 72, 90 and 120 bpm
 //   npx --yes tsx@4.19.2 scripts/measure-jogo.ts --jogos 10 --seconds 60 --bpm 90
 //   npx --yes tsx@4.19.2 scripts/measure-jogo.ts --player ml/runs/player_taught1/player.json   # a trained player (ml/export_player.py) in the scripted one's place
+//   npx --yes tsx@4.19.2 scripts/measure-jogo.ts --apart 1.65         # scripted players that keep another distance (m between the hips)
 //
 // The table goes to stderr and the counts, as JSON, to stdout.
 import { readFile } from "node:fs/promises";
@@ -87,6 +88,7 @@ for (const bpm of BPMS) {
     const players: [LiveGinga, LiveGinga] = [new LiveGinga(mujoco, files), new LiveGinga(mujoco, files)];
     for (const g of players) g.bpm = bpm;
     const jogo = new Jogo(players, seeded(7 + j), net);
+    if (option("apart")) for (const s of jogo.scripts) if ("apart" in s) s.apart = Number(option("apart"));
     const kick = [null, null] as ({ move: string; nearest: number; dodged: boolean } | null)[];
     const down = [false, false];
     const doing = ["ginga", "ginga"];

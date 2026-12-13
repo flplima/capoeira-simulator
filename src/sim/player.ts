@@ -52,6 +52,8 @@ const clamp = (x: number) => PACE * Math.min(Math.max(x, -1), 1);
 
 export class ScriptedPlayer {
   readonly sense: Sense;
+  /** m between the two players' hips that this player keeps (APART unless a measurement asks for another). */
+  apart = APART;
   private nextKick: number;
   private placed = false;
   private still = 0;
@@ -104,15 +106,15 @@ export class ScriptedPlayer {
     const q = me.data.qpos as Float64Array;
     const swing = Math.atan2(2 * (q[4] * q[6] + q[3] * q[5]), 1 - 2 * (q[4] * q[4] + q[5] * q[5])) - me.placement[2];
     const bearing = wrap((Math.atan2(s[HIPS], s[HIPS + 2]) + swing) / (2 * Math.PI) + 0.5) * 2 * Math.PI - Math.PI;
-    const off = Math.max(Math.abs(distance - APART), Math.abs(bearing));
+    const off = Math.max(Math.abs(distance - this.apart), Math.abs(bearing));
     this.placed = off < PLACED[this.placed ? 1 : 0];
     if (this.rested && me.time < this.nextKick - SETTLE) {
       // Between kicks the players go around each other, facing: each to its own left, or each to its own right.
       const way = Math.floor(me.time / VOLTA) % 2 ? -1 : 1;
-      Object.assign(me.nav, { forward: clamp(WALK * (distance - APART)), side: way * CIRCLE, turn: clamp(TURN_GAIN * bearing) });
+      Object.assign(me.nav, { forward: clamp(WALK * (distance - this.apart)), side: way * CIRCLE, turn: clamp(TURN_GAIN * bearing) });
       this.still = 0;
     } else if (!this.placed) {
-      if (this.rested) Object.assign(me.nav, { forward: clamp(WALK * (distance - APART)), turn: clamp(TURN_GAIN * bearing) });
+      if (this.rested) Object.assign(me.nav, { forward: clamp(WALK * (distance - this.apart)), turn: clamp(TURN_GAIN * bearing) });
       this.still = 0;
     } else if (me.time >= this.nextKick && this.still >= STILL && this.rested && s[HIPS + 1] + hips > DOWN) {
       const kick = this.moves.kicks[Math.floor(this.random() * this.moves.kicks.length)];
