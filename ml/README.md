@@ -186,11 +186,15 @@ com jogos gravados na física do app: ensinada só com os clipes, vê golpe em t
 quando ela avisa (o `tell` do arquivo do jogador). No app, `?players=early` põe esse jogador
 (`player-early.json`) no lugar: em 30 jogos de um minuto, 96 % dos golpes ganham esquiva (65 % sem ela), e a
 cabeça desce 0,4 s antes do ponto mais alto do golpe, não 0,4 s depois; em troca, cai e encosta um pouco mais.
+Os jogadores de regras usam a mesma rede (`tell.json`) para segurar o próprio golpe quando ela lê um golpe do outro
+vindo: antes, os dois às vezes chutavam juntos e as pernas se chocavam. Em 30 jogos de um minuto, as quedas caíram
+de 12 para 8 e os toques de 24 para 10, com 10 golpes por minuto em vez de 11.
 
 ```bash
 (cd .. && npx --yes tsx@4.19.2 scripts/record-senses.ts ml/runs/tell/senses.bin --jogos 120 --player public/data/sim/ginga/player.json)   # o que cada jogador vê, e o que o outro fazia
 uv run python tell.py --senses runs/tell/senses.bin --out runs/tell                 # a rede, e com quanta antecedência ela lê o golpe
 uv run python export_player.py runs/player_taught/last.pt ../public/data/sim/ginga/player-early.json runs/tell/tell.pt   # o jogador com ela
+uv run python export_player.py --tell runs/tell/tell.pt ../public/data/sim/ginga/tell.json   # só ela, para os jogadores de regras
 ```
 
 Para dividir o trabalho entre agentes do Claude Code, `.claude/agents/` tem o

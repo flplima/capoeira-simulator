@@ -7,6 +7,7 @@ import { CapoeiraContext } from "../context";
 import type { Playback } from "../playback";
 import { Jogo } from "../sim/jogo";
 import type { PlayerNet } from "../sim/learned";
+import type { Tell } from "../sim/tell";
 import { loadLive } from "../sim/loader";
 import { LiveGinga } from "../sim/simulation";
 import { berimbau } from "../music/berimbau";
@@ -68,12 +69,13 @@ function Capoeirista({ playback, rig, partnerRig, markers }: { playback: Playbac
     Object.assign(partner, { ...settings.current, bpm: sim.bpm });
     // With ?players=learned the two are played by the trained player network instead of the scripted rules (which
     // play if the network fails to load); with ?players=early, by that network with the one that reads a kick in
-    // its wind-up, so the dodge starts before the foot is up.
+    // its wind-up, so the dodge starts before the foot is up. The scripted players read a wind-up with that one too
+    // (tell.json): a kick of their own waits while the other's is coming.
     let jogo: Jogo | null = null;
     let cancelled = false;
-    const start = (net?: PlayerNet) => {
+    const start = (net?: PlayerNet, tell?: Tell) => {
       if (cancelled) return;
-      jogo = new Jogo([sim, partner], Math.random, net);
+      jogo = new Jogo([sim, partner], Math.random, net, tell);
       playback.jogo = jogo;
     };
     const file = PLAYERS[new URLSearchParams(location.search).get("players") ?? ""];
@@ -81,7 +83,10 @@ function Capoeirista({ playback, rig, partnerRig, markers }: { playback: Playbac
       fetch(`${SIMULATION}${file}`)
         .then((r) => r.json())
         .then(start, () => start());
-    } else start();
+    } else
+      fetch(`${SIMULATION}tell.json`)
+        .then((r) => r.json())
+        .then((tell: Tell) => start(undefined, tell), () => start());
     return () => {
       cancelled = true;
       playback.jogo = null;

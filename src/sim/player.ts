@@ -1,6 +1,7 @@
 import { wrap } from "./math";
 import { duck } from "./duck";
 import { requestNow } from "./requests";
+import { type Tell, told } from "./tell";
 import { PER_POINT, SENSED, Sense } from "./sense";
 import type { LiveGinga } from "./simulation";
 import type { Move, Side } from "./types";
@@ -66,6 +67,7 @@ export class ScriptedPlayer {
     other: LiveGinga,
     readonly random: () => number,
     readonly moves: { kicks: Move[]; dodges: Move[] },
+    readonly tell?: Tell,
   ) {
     this.sense = new Sense(me, other);
     this.nextKick = me.time + KICK_EVERY[0] * random();
@@ -85,7 +87,9 @@ export class ScriptedPlayer {
     if (!s[HIPS + 6] || (me.mode !== "ginga" && me.mode !== "waiting")) return;
     const hips = (me.data.qpos as Float64Array)[1];
     const raised = (height: number) => SIDES.find((_, i) => s[FEET[i] + 6] && s[FEET[i] + 1] + hips > height && Math.hypot(s[FEET[i]], s[FEET[i] + 2]) < NEAR);
-    if (raised(FOOT_LEAVES)) {
+    // With a tell (tell.ts), a kick of the other is seen in its wind-up, before its foot leaves the floor: two kicks
+    // started together met in the air and toppled both bodies (6 of the 9 kicks that fell in 30 jogos at 120 bpm).
+    if (raised(FOOT_LEAVES) || (this.tell && told(this.tell, s))) {
       // The other kicks: it is its turn. A kick of the player's own still waiting for its moment is given up.
       this.nextKick = Math.max(this.nextKick, me.time + TURN[0] + TURN[1] * this.random());
       if (me.pending && !this.moves.dodges.includes(me.pending.move)) {

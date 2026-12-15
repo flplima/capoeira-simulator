@@ -4,6 +4,7 @@ import load from "@mujoco/mujoco";
 import { Jogo } from "../src/sim/jogo";
 import { APART } from "../src/sim/player";
 import { LiveGinga } from "../src/sim/simulation";
+import type { Tell } from "../src/sim/tell";
 import type { LiveFiles } from "../src/sim/types";
 
 // Two bodies in the roda, each played by a scripted player that sees the other, or by the trained player network
@@ -12,8 +13,9 @@ import type { LiveFiles } from "../src/sim/types";
 const dir = new URL("../public/data/sim/ginga/", import.meta.url);
 const read = (name: string) => readFile(new URL(name, dir));
 
-/** A jogo of two scripted players, or of two played by a trained network (a file of the app's). */
-async function jogo(bpm: number, player?: string) {
+/** A jogo of two scripted players (reading a wind-up with `tell`, if given), or of two played by a trained network
+ * (a file of the app's). */
+async function jogo(bpm: number, player?: string, tell?: Tell) {
   const files: LiveFiles = {
     xml: (await read("humanoid.xml")).toString(),
     policy: JSON.parse((await read("policy.json")).toString()),
@@ -25,7 +27,7 @@ async function jogo(bpm: number, player?: string) {
   for (const g of players) g.bpm = bpm;
   let seed = 3;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  return new Jogo(players, random, player ? JSON.parse((await read(player)).toString()) : undefined);
+  return new Jogo(players, random, player ? JSON.parse((await read(player)).toString()) : undefined, tell);
 }
 
 const hips = (g: LiveGinga) => Array.from((g.data.qpos as Float64Array).subarray(0, 3));
@@ -58,6 +60,17 @@ describe("the jogo", () => {
     expect(first.kicks).toBeGreaterThan(0);
     expect(second.kicks).toBeGreaterThan(0);
     expect(first.dodges + second.dodges).toBeGreaterThan(0);
+  }, 120_000);
+
+  it("has a scripted player hold its own kick while it reads one of the other's coming in its wind-up", async () => {
+    // A tell that reads a kick coming at every moment (its one layer has no weights, only the bias): neither
+    // player ever gets its turn, so neither kicks.
+    const always: Tell = { mean: [], std: [], threshold: 0.5, layers: [{ weight: [[], []], bias: [10, 1] }] };
+    const game = await jogo(90, undefined, always);
+    const dt = game.players[0].controlDt;
+    for (let t = 0; t < 30; t += dt) game.update(dt, 90, null);
+    expect(game.scripts[0].kicks + game.scripts[1].kicks).toBe(0);
+    expect(game.players.every((g) => !g.fallen)).toBe(true);
   }, 120_000);
 
   it("is played by the trained network too: both kick, and a kick coming is answered with a dodge", async () => {

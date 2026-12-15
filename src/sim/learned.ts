@@ -3,6 +3,7 @@ import { wrap } from "./math";
 import { requestNow } from "./requests";
 import { PER_POINT, SENSED, Sense } from "./sense";
 import type { LiveGinga } from "./simulation";
+import { forward, type Layer, type Tell, told } from "./tell";
 import type { Move, Side } from "./types";
 
 // A player that is a trained network (ml/teach_player.py, ml/train_player.py) in the place of the scripted one:
@@ -24,20 +25,8 @@ export interface PlayerNet {
   rules: { decide: number; rest: number; still: number; lifted: number; turn: number; again: number; pace: number };
   /** A network that reads a kick of the other in its wind-up (ml/tell.py), from the sense alone: that one is coming,
    * and with the right leg. The player dodges on its word, before the foot is up. */
-  tell?: { mean: number[]; std: number[]; threshold: number; layers: Layer[] };
+  tell?: Tell;
 }
-
-type Layer = { weight: number[][]; bias: number[] };
-
-/** A network's output for its inputs: ELU between its layers. */
-const forward = (layers: Layer[], inputs: number[]) =>
-  layers.reduce((x, { weight, bias }, l) => {
-    const last = l === layers.length - 1;
-    return weight.map((row, o) => {
-      const sum = row.reduce((total, w, i) => total + w * x[i], bias[o]);
-      return !last && sum < 0 ? Math.expm1(sum) : sum;
-    });
-  }, inputs);
 
 const FEET = (["l", "r"] as Side[]).map((side) => SENSED.indexOf(`foot_${side}`) * PER_POINT);
 
@@ -130,12 +119,6 @@ export class LearnedPlayer {
 
   /** The leg a kick of the other is coming with, as the tell network reads it in what the player senses. */
   private told(s: Float64Array): Side | null {
-    const { tell } = this.net;
-    if (!tell) return null;
-    const [word, right] = forward(
-      tell.layers,
-      Array.from(s, (v, i) => (v - tell.mean[i]) / tell.std[i]),
-    );
-    return word > Math.log(tell.threshold / (1 - tell.threshold)) ? (right > 0 ? "r" : "l") : null;
+    return this.net.tell ? told(this.net.tell, s) : null;
   }
 }
