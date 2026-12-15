@@ -147,7 +147,9 @@ for (const bpm of BPMS) {
       });
     }
     count.dodges += jogo.scripts[0].dodges + jogo.scripts[1].dodges;
-    for (const g of players) g.dispose();
+    // The jogo frees the second body and the two-body physics; the first body is freed here.
+    jogo.end(false);
+    players[0].dispose();
   }
   const minutes = (JOGOS * SECONDS) / 60;
   const standing = percentile([...heads].sort((x, y) => x - y), 90);
