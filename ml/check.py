@@ -5,7 +5,7 @@
 Runs the policy from the reference pose, changing toque every 30 s (Angola,
 São Bento Pequeno, São Bento Grande, and back) and asking for a kick every
 5 s (martelo, bênção and the esquiva lateral in turn — those with a network, or
---moves — leg and entry from data/choices.json when it exists, else the next base), and reports falls, how far the body strays from
+--moves — leg and entry from --choices when it exists, else the next base), and reports falls, how far the body strays from
 the triangle, how close planted feet stay to the corners, how high the hips
 ride at each tempo, and how many kicks were finished standing. With
 --recover, losing balance hands over to the recovery network, which should
@@ -47,6 +47,7 @@ def main() -> None:
     parser.add_argument("--roam", type=float, default=0.0, help="fastest (m/s) the ginga's spot moves over the floor (0: it stays)")
     parser.add_argument("--record", help="save the run to this .npz (t, qpos, target, label) for viz.py")
     parser.add_argument("--variant", default="", help="a set of references under trial (env_consts.references; default: the shipped ones)")
+    parser.add_argument("--choices", default="data/choices.json", help="leg and entry per tempo (choose.py --out): test the table the app ships with the set")
     args = parser.parse_args()
     brain = Brain(args.checkpoint, args.kicks, args.recover, args.esquiva)
     asking = args.moves.split(",") if args.moves else (KICK_MOVES if args.kicks else []) + (DODGES if args.esquiva else [])
@@ -63,7 +64,7 @@ def main() -> None:
     per_toque = int(30 / env.control_dt)
     stats = {name: {"falls": 0, "up": 0, "failed": 0, "wander": 0.0, "corner": [], "height": []} for name, _ in TOQUES}
     kicks = {move: {"asked": 0, "done": 0, "fell": 0} for move in asking}
-    choices = json.loads(Path("data/choices.json").read_text()) if Path("data/choices.json").exists() else None
+    choices = json.loads(Path(args.choices).read_text()) if Path(args.choices).exists() else None
     per_kick = int(args.kick_every / env.control_dt) if args.kick_every > 0 and asking else 0
     if args.size is not None:
         env.choreo.kicks.level = args.size
