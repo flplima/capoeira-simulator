@@ -160,6 +160,9 @@ def main() -> None:
             row = []
             for b in range(BINS):
                 row.append({side: round(min(at_once(move, side, (b + part) / BINS, tempo) for tempo in tempos for part in (0.0, 0.5)), 4) for side in "rl"})
+            # A start counts only where it also stands at both neighbouring moments: at the edge of a stretch that
+            # stands, the tries passed by luck (the esquiva at 120 bpm fell 3 of 9 and 3 of 11 at two such moments).
+            row = [{side: c[side] if row[b - 1][side] and row[(b + 1) % BINS][side] else 0.0 for side in "rl"} for b, c in enumerate(row)]
             rows.append(row)
             for side in "rl":
                 print(f"{move:8s} {bpm:5.0f} bpm  at once to the {side}, by moment: {''.join(side if c[side] else '-' for c in row)}")
