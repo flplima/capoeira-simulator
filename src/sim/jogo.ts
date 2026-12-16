@@ -37,7 +37,7 @@ export class Jogo {
     });
     this.physics = new Together(players);
     const moves = { kicks, dodges: DODGES };
-    this.scripts = players.map((g, p) => (net ? new LearnedPlayer(g, players[1 - p], random, moves, net) : new ScriptedPlayer(g, players[1 - p], random, moves, tell)));
+    this.scripts = players.map((g, p) => (net ? new LearnedPlayer(g, players[1 - p], random, moves, net) : new ScriptedPlayer(g, players[1 - p], random, moves, tell, p === 0)));
   }
 
   /** One control step of both bodies while paused. */

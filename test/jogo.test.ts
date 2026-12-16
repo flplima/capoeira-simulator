@@ -62,6 +62,27 @@ describe("the jogo", () => {
     expect(first.dodges + second.dodges).toBeGreaterThan(0);
   }, 120_000);
 
+  it("has the scripted players take turns: both kick, and never start together", async () => {
+    // Two kicks started together met in the air and toppled both bodies; one answers the other once it has seen it.
+    const game = await jogo(90);
+    const dt = game.players[0].controlDt;
+    const DODGES = ["esquiva", "esquiva-baixa", "cocorinha"];
+    const kicking = (g: LiveGinga) => g.move !== null && !DODGES.includes(g.move);
+    const starts: number[][] = [[], []];
+    const was = [false, false];
+    for (let t = 0; t < 60; t += dt) {
+      game.update(dt, 90, null);
+      game.players.forEach((g, p) => {
+        if (kicking(g) && !was[p]) starts[p].push(t);
+        was[p] = kicking(g);
+      });
+    }
+    expect(starts[0].length).toBeGreaterThan(0);
+    expect(starts[1].length).toBeGreaterThan(0);
+    const closest = Math.min(...starts[0].flatMap((a) => starts[1].map((b) => Math.abs(a - b))));
+    expect(closest).toBeGreaterThan(1);
+  }, 120_000);
+
   it("has a scripted player hold its own kick while it reads one of the other's coming in its wind-up", async () => {
     // A tell that reads a kick coming at every moment (its one layer has no weights, only the bias): neither
     // player ever gets its turn, so neither kicks.
