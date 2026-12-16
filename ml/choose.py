@@ -33,6 +33,7 @@ OFFSETS = np.linspace(-ENTRY_WINDOW, ENTRY_WINDOW, 5)
 WAIT_COST = 0.15  # score lost per second of waiting
 AFTER = 1.0  # s of ginga after the kick that must stay upright too
 AROUND = (-6.0, 0.0, 6.0)  # bpm around each tempo a start is also tried at: it counts for its worst try
+ENTRY_FALLS = 0.05  # a leg and entry whose tries at a tempo, from every request moment, fall more often than this is not used there
 
 
 def main() -> None:
@@ -92,7 +93,9 @@ def main() -> None:
     for move in [] if args.at_once else moves:
         rows = []
         for bpm in TEMPOS:
-            row = []
+            worsts = []
+            tries: dict[tuple[str, float], int] = {}
+            falls: dict[tuple[str, float], int] = {}
             for b in range(BINS):
                 request = b / BINS
                 side_only, from_bpm = legs.get(move, ("lr", np.inf))
@@ -139,8 +142,21 @@ def main() -> None:
                                     break
                             quality = float(np.mean(rewards)) if rewards and not fell else 0.0
                             worst[side, entry] = min(worst.get((side, entry), np.inf), quality)
+                            tries[side, entry] = tries.get((side, entry), 0) + 1
+                            falls[side, entry] = falls.get((side, entry), 0) + fell
+                worsts.append(worst)
+            # A start that falls often is fragile even at the request moments where its few tries stood: the
+            # right-leg meia-lua-de-frente on the base (entry 0) fell in 7 of 20 tries at 120 bpm, yet won the last
+            # moment of the cycle, where it waits least (0.998), and fell in half the jogo's kicks started there.
+            fragile = {key for key in tries if falls[key] > ENTRY_FALLS * tries[key]}
+            if fragile:
+                print(f"{move:8s} {bpm:5.0f} bpm  not using " + ", ".join(f"{side} {entry:.2f} ({falls[side, entry]}/{tries[side, entry]} fell)" for side, entry in sorted(fragile)))
+            row = []
+            for b, worst in enumerate(worsts):
+                request = b / BINS
+                steady = {key: quality for key, quality in worst.items() if key not in fragile} or worst
                 best = None
-                for (side, entry), quality in worst.items():
+                for (side, entry), quality in steady.items():
                     wait = ((entry - request) % 1.0) * env.ref.period(bpm)
                     score = quality - WAIT_COST * wait
                     if best is None or score > best["score"]:
