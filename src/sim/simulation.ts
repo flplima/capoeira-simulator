@@ -62,6 +62,8 @@ export class LiveGinga {
   maneuver: { type: Maneuver; t: number; duration: number; side: Side; startYaw: number } | null = null;
   /** Continuous navigation controls (-1..1) and circular roda orbit toggle. */
   nav = { forward: 0, side: 0, turn: 0, orbit: false };
+  /** Which way (sign of nav.side) the triangle last moved sideways in the ginga: 0 when it stood. */
+  stepping = 0;
   nudgeInput = { forward: 0, side: 0, turn: 0, timer: 0 };
   /** Falling and getting up (Choreography.recover): landing, side, time since balance was lost, the pose
    * it was lost in, and where the landing is placed. */

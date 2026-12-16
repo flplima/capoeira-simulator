@@ -116,6 +116,7 @@ export function stepNavigation(g: LiveGinga, dt: number) {
     if (!fwd) fwd = Math.max(-0.5, Math.min(0.5, (dist - 1.0) * 0.8));
     if (!turn) turn = Math.max(-1, Math.min(1, yawErr * 1.8));
   }
+  g.stepping = Math.sign(side);
   if (fwd === 0 && side === 0 && turn === 0) return;
   if (turn !== 0) {
     const swing = Math.sin(2 * Math.PI * g.phase) ** 2;

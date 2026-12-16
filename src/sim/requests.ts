@@ -23,6 +23,11 @@ function at<T>(g: LiveGinga, choices: Choices, table: T[][]) {
   return { row: table[t], bin: Math.floor(wrap(g.phase) * choices.bins) % choices.bins };
 }
 
+/** Dodges that do not start to the side the body is stepping: a right cocorinha started as the body stepped that way
+ * (stepping > 0) fell 25 times in 134 at 120 bpm, standing 0 in 135, stepping the other way 0 in 137
+ * (exp/trouble.ts); the dodge network practised from a ginga that stays where it is. */
+const NOT_STEPPING: Move[] = ["cocorinha"];
+
 /** Ask for a dodge that starts at once: the first of `moves` that ml/choose.py found standing when started at this
  * moment of the ginga, to the side asked for if one stands there, else to either. Null when none does, or while
  * another move is under way. */
@@ -30,10 +35,12 @@ export function requestNow(g: LiveGinga, moves: Move[], toward?: Side) {
   const choices = g.files.reference.choices;
   if (g.busy || !choices?.now) return null;
   const either: Side[] = ["r", "l"];
-  for (const sides of toward ? [[toward], either] : [either]) {
+  const stepping: Side | null = g.stepping > 0 ? "r" : g.stepping < 0 ? "l" : null;
+  for (const wanted of toward ? [[toward], either] : [either]) {
     for (const move of moves) {
       const table = choices.now[move];
-      if (!table || !g.available(move)) continue;
+      const sides = NOT_STEPPING.includes(move) ? wanted.filter((side) => side !== stepping) : wanted;
+      if (!table || !sides.length || !g.available(move)) continue;
       const { row, bin } = at(g, choices, table);
       const stands: Record<Side, number> = row[bin];
       const side = sides.reduce((best: Side, other: Side) => (stands[other] > stands[best] ? other : best));

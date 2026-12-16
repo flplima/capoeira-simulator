@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import load from "@mujoco/mujoco";
 import { Jogo } from "../src/sim/jogo";
 import { APART } from "../src/sim/player";
+import { requestNow } from "../src/sim/requests";
 import { LiveGinga } from "../src/sim/simulation";
 import type { Tell } from "../src/sim/tell";
 import type { LiveFiles } from "../src/sim/types";
@@ -132,6 +133,21 @@ describe("the jogo", () => {
     expect(dodges).toBeGreaterThan(3);
     expect(early / dodges).toBeGreaterThan(0.6);
   }, 180_000);
+
+  it("dodges with a cocorinha away from the side the body is stepping to", async () => {
+    const [g] = (await jogo(120)).players;
+    const sides = (stepping: number) =>
+      Array.from({ length: 32 }, (_, k) => {
+        g.reset(k / 32);
+        g.stepping = stepping;
+        const side = requestNow(g, ["cocorinha"], "r")?.side;
+        g.pending = null;
+        return side;
+      });
+    expect(sides(0)).toContain("r");
+    expect(sides(1)).not.toContain("r");
+    expect(sides(1)).toContain("l");
+  });
 
   it("moves a body in the shared physics as it moves alone, while the other is far", async () => {
     const game = await jogo(72);
