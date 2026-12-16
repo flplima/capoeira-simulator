@@ -1,6 +1,7 @@
 import { nlerp, placePose, placeXZ, yawOf } from "./math";
 import type { Landing, Placement, Side } from "./types";
 import type { LiveGinga } from "./simulation";
+import { look } from "./views";
 
 const GRAVITY = 9.81; // m/s² (env.GRAVITY)
 
@@ -128,7 +129,7 @@ export function brace(g: LiveGinga, on: boolean) {
   if (!g.arms) {
     g.arms = [];
     for (let i = 0; i < m.nu; i++) {
-      const name = m.actuator(i).name;
+      const name = look(m.actuator(i), "name");
       const joint = name.startsWith("shoulder") ? "shoulder" : name.startsWith("elbow") ? "elbow" : null;
       if (!joint) continue;
       const [kp, kv, f] = [gain[G * i], bias[B * i + 2], force[2 * i + 1]];

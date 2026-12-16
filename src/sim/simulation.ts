@@ -11,6 +11,7 @@ import { poseRig } from "./pose";
 import { available, request, requestManeuver } from "./requests";
 import { wrap } from "./math";
 import type { Landing, LiveFiles, Maneuver, Move, Placement, Side } from "./types";
+import { look } from "./views";
 
 // The ginga, live: the trained policy from ml/ drives a MuJoCo simulation of
 // the body right here in the browser. MuJoCo itself runs as WebAssembly (the
@@ -128,7 +129,7 @@ export class LiveGinga {
     const trn = m.actuator_trnid as Int32Array;
     const jointNames = new Map<number, string>();
     for (let i = 0; i < m.nu; i++) {
-      const actName = m.actuator(i).name;
+      const actName = look(m.actuator(i), "name");
       jointNames.set(trn[2 * i], actName);
       if (/^(shoulder|elbow)/.test(actName)) this.armQpos.add(adr[trn[2 * i]]);
     }
@@ -136,7 +137,7 @@ export class LiveGinga {
     for (let j = 1; j < m.njnt; j++) {
       this.joints.push({
         name: jointNames.get(j) ?? "",
-        body: m.body(bodyIds[j]).name as BoneName,
+        body: look(m.body(bodyIds[j]), "name") as BoneName,
         axis: [axes[3 * j], axes[3 * j + 1], axes[3 * j + 2]],
         adr: adr[j],
       });
@@ -145,15 +146,15 @@ export class LiveGinga {
     this.joints.forEach((j, i) => byBody.set(j.body, [...(byBody.get(j.body) ?? []), i]));
     this.bodies = [...byBody].map(([bone, joints]) => ({ bone, joints }));
 
-    this.effectorIds = policy.effectors.map((n) => m.body(n).id);
-    this.headId = m.body("head").id;
-    this.floor = m.geom("floor").id;
-    this.feetGeoms = [m.geom("foot_l").id, m.geom("foot_r").id];
-    this.allowed = new Set(policy.allowedContact.map((n) => m.geom(n).id));
-    this.never = new Set(policy.neverContact.map((n) => m.geom(n).id));
-    this.chestId = m.body("chest").id;
-    this.soles = (["l", "r"] as const).map((s) => [m.site(`heel_${s}`).id, m.site(`toe_${s}`).id]);
-    this.groundSites = (reference.floor?.ground.sites ?? []).map((n) => m.site(n).id);
+    this.effectorIds = policy.effectors.map((n) => look(m.body(n), "id"));
+    this.headId = look(m.body("head"), "id");
+    this.floor = look(m.geom("floor"), "id");
+    this.feetGeoms = [look(m.geom("foot_l"), "id"), look(m.geom("foot_r"), "id")];
+    this.allowed = new Set(policy.allowedContact.map((n) => look(m.geom(n), "id")));
+    this.never = new Set(policy.neverContact.map((n) => look(m.geom(n), "id")));
+    this.chestId = look(m.body("chest"), "id");
+    this.soles = (["l", "r"] as const).map((s) => [look(m.site(`heel_${s}`), "id"), look(m.site(`toe_${s}`), "id")]);
+    this.groundSites = (reference.floor?.ground.sites ?? []).map((n) => look(m.site(n), "id"));
     const range = m.actuator_ctrlrange as Float64Array;
     this.lo = new Float64Array(m.nu).map((_, i) => range[2 * i]);
     this.hi = new Float64Array(m.nu).map((_, i) => range[2 * i + 1]);

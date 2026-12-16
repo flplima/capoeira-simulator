@@ -1,5 +1,6 @@
 import { tempoInput } from "./observation";
 import type { LiveGinga } from "./simulation";
+import { look } from "./views";
 
 // What a player perceives of the other, as a person in the roda would (port of ml/sense.py, without its noise):
 // where the other's head, hands, hips and feet are and how they move, from its own body, only what its eyes
@@ -25,8 +26,8 @@ export class Sense {
     readonly me: LiveGinga,
     readonly other: LiveGinga,
   ) {
-    this.theirs = SENSED.map((name) => other.model.geom(name).id);
-    this.eye = me.model.geom("head").id;
+    this.theirs = SENSED.map((name) => look(other.model.geom(name), "id"));
+    this.eye = look(me.model.geom("head"), "id");
     this.lag = Math.max(Math.round(DELAY / me.controlDt), 1);
   }
 
