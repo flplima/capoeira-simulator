@@ -31,9 +31,10 @@ TEMPOS = [60.0, 78.0, 96.0, 114.0, 130.0]
 BINS = 16  # request moments per ginga cycle
 OFFSETS = np.linspace(-ENTRY_WINDOW, ENTRY_LATE, 3)  # starts the networks practised: the ponteira 0.1 after its base fell 4 of 4
 WAIT_COST = 0.15  # score lost per second of waiting
-AFTER = 1.0  # s of ginga after the kick that must stay upright too
+AFTER = 2.0  # s of ginga after the kick that must stay upright too: the left-leg meia-lua-de-frente on its base fell
+# 1.4–1.7 s after it in 5 of about 17 jogo kicks at 72 bpm, all standing 1 s after it
 AROUND = (-6.0, 0.0, 6.0)  # bpm around each tempo a start is also tried at: it counts for its worst try
-ENTRY_FALLS = 0.05  # a leg and entry whose tries at a tempo, from every request moment, fall more often than this is not used there
+ENTRY_FALLS = 0.05  # a leg and entry whose tries at any one tempo near a row's, from every request moment, fall more often than this is not used there
 
 
 def main() -> None:
@@ -94,8 +95,8 @@ def main() -> None:
         rows = []
         for bpm in TEMPOS:
             worsts = []
-            tries: dict[tuple[str, float], int] = {}
-            falls: dict[tuple[str, float], int] = {}
+            tries: dict[tuple[str, float, float], int] = {}
+            falls: dict[tuple[str, float, float], int] = {}
             for b in range(BINS):
                 request = b / BINS
                 side_only, from_bpm = legs.get(move, ("lr", np.inf))
@@ -105,8 +106,9 @@ def main() -> None:
                     # A settled ginga arriving at the request moment: start a cycle earlier.
                     env.reset(options={"phase": request, "bpm": tempo, "moves": False})
                     brain.reset()
-                    for _ in range(int(round(env.ref.period(tempo) / env.control_dt))):
-                        policy_step()
+                    warmup = [policy_step()[1] for _ in range(int(round(env.ref.period(tempo) / env.control_dt)))]
+                    if any(warmup):
+                        continue  # the ginga fell before any kick (at 60 bpm, once in 16 moments): no start's fault
                     env.phase = request
                     saved = (d.qpos.copy(), d.qvel.copy(), d.act.copy(), d.time)
                     since = brain.since_kick
@@ -142,15 +144,18 @@ def main() -> None:
                                     break
                             quality = float(np.mean(rewards)) if rewards and not fell else 0.0
                             worst[side, entry] = min(worst.get((side, entry), np.inf), quality)
-                            tries[side, entry] = tries.get((side, entry), 0) + 1
-                            falls[side, entry] = falls.get((side, entry), 0) + fell
+                            tries[side, entry, near] = tries.get((side, entry, near), 0) + 1
+                            falls[side, entry, near] = falls.get((side, entry, near), 0) + fell
                 worsts.append(worst)
             # A start that falls often is fragile even at the request moments where its few tries stood: the
             # right-leg meia-lua-de-frente on the base (entry 0) fell in 7 of 20 tries at 120 bpm, yet won the last
             # moment of the cycle, where it waits least (0.998), and fell in half the jogo's kicks started there.
-            fragile = {key for key in tries if falls[key] > ENTRY_FALLS * tries[key]}
-            if fragile:
-                print(f"{move:8s} {bpm:5.0f} bpm  not using " + ", ".join(f"{side} {entry:.2f} ({falls[side, entry]}/{tries[side, entry]} fell)" for side, entry in sorted(fragile)))
+            # Each tempo counts alone: the app plays this row up to the next one's, and the left-leg
+            # meia-lua-de-frente at 0.4 stood at 108 and 114 bpm but fell in 6 of 30 tries at 120 (and 2 of 7 in jogos).
+            shaky = {key for key in tries if falls[key] > ENTRY_FALLS * tries[key]}
+            fragile = {(side, entry) for side, entry, _ in shaky}
+            if shaky:
+                print(f"{move:8s} {bpm:5.0f} bpm  not using " + ", ".join(f"{side} {entry:.2f} ({falls[side, entry, near]}/{tries[side, entry, near]} fell at {bpm + near:.0f})" for side, entry, near in sorted(shaky)))
             row = []
             for b, worst in enumerate(worsts):
                 request = b / BINS
