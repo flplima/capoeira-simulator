@@ -2,6 +2,7 @@
 
     uv run python choose.py runs/expert_ginga/last.pt --kicks runs/expert_kicks/last.pt   # → data/choices.json
     uv run python choose.py ... --only martelo --legs martelo:l:110   # one move, left leg only from 110 bpm
+    (--legs meia-lua-de-frente:r:-96: the right leg only up to 96 bpm; 60-96 from 60 to 96)
 
 A kick can start from the base with either leg back, on the exact base or
 a little before it (ENTRY_WINDOW, ENTRY_LATE). Which start is best depends on where in
@@ -37,6 +38,14 @@ AROUND = (-6.0, 0.0, 6.0)  # bpm around each tempo a start is also tried at: it 
 ENTRY_FALLS = 0.05  # a leg and entry whose tries at any one tempo near a row's, from every request moment, fall more often than this is not used there
 
 
+def tempo_range(rule: str) -> tuple[float, float]:
+    """The tempos a --legs rule covers: "110" from 110 up, "lo-hi" between them, either end open when left out."""
+    if "-" not in rule:
+        return float(rule), np.inf
+    lo, hi = rule.split("-")
+    return float(lo or -np.inf), float(hi or np.inf)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("checkpoint")
@@ -46,14 +55,14 @@ def main() -> None:
     parser.add_argument("--size", type=int, help="kick size level (kicks.py AMPLITUDES index; default the full kick)")
     parser.add_argument("--at-once", action="store_true", help="only the dodges' table of starts at once; every move keeps its choices")
     parser.add_argument("--only", help="comma-separated moves to choose for; the others keep their choices")
-    parser.add_argument("--legs", action="append", default=[], help="move:side:bpm, that move kicks only with that leg from that tempo up (e.g. martelo:l:110)")
+    parser.add_argument("--legs", action="append", default=[], help="move:side:bpm, that move kicks only with that leg from that tempo up (e.g. martelo:l:110), or within lo-hi (either may be left out)")
     parser.add_argument("--variant", default="", help="a set of references under trial (env_consts.references; default: the shipped ones)")
     args = parser.parse_args()
     brain = Brain(args.checkpoint, args.kicks, esquiva=args.esquiva)
     moves = (KICK_MOVES if args.kicks else []) + (DODGES if args.esquiva else [])
     if args.only:
         moves = [move for move in moves if move in args.only.split(",")]
-    legs = {move: (side, float(bpm)) for move, side, bpm in (rule.split(":") for rule in args.legs)}
+    legs = {move: (side, *tempo_range(bpm)) for move, side, bpm in (rule.split(":") for rule in args.legs)}
     env = GingaEnv(max_seconds=1e9, seed=0, **references(args.variant))
     m, d = env.m, env.d
     if args.size is not None:
@@ -99,7 +108,7 @@ def main() -> None:
             falls: dict[tuple[str, float, float], int] = {}
             for b in range(BINS):
                 request = b / BINS
-                side_only, from_bpm = legs.get(move, ("lr", np.inf))
+                side_only, from_bpm, to_bpm = legs.get(move, ("lr", np.inf, np.inf))
                 worst: dict[tuple[str, float], float] = {}
                 for near in AROUND:
                     tempo = float(np.clip(bpm + near, MIN_BPM, MAX_BPM))
@@ -112,7 +121,7 @@ def main() -> None:
                     env.phase = request
                     saved = (d.qpos.copy(), d.qvel.copy(), d.act.copy(), d.time)
                     since = brain.since_kick
-                    for side in side_only if bpm >= from_bpm else "lr":
+                    for side in side_only if from_bpm <= bpm <= to_bpm else "lr":
                         for offset in OFFSETS:
                             d.qpos[:], d.qvel[:], d.act[:] = saved[0], saved[1], saved[2]
                             d.time = saved[3]
