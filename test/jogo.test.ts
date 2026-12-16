@@ -133,6 +133,28 @@ describe("the jogo", () => {
     expect(early / dodges).toBeGreaterThan(0.6);
   }, 180_000);
 
+  it("moves a body in the shared physics as it moves alone, while the other is far", async () => {
+    const game = await jogo(72);
+    const [g, far] = game.players;
+    const alone = new LiveGinga(g.mujoco, g.files);
+    alone.bpm = g.bpm = far.bpm = 72;
+    for (const [body, home] of [[g, [0, 0, 0]], [alone, [0, 0, 0]], [far, [10, 0, 0]]] as const) {
+      body.home = [...home];
+      body.reset(0.3);
+    }
+    let apart = 0;
+    for (let k = 0; k < 150; k++) {
+      alone.control();
+      for (const body of game.players) body.aim();
+      game.physics.step();
+      for (const body of game.players) body.moveOn();
+      const [a, b] = [alone.data.qpos as Float64Array, g.data.qpos as Float64Array];
+      apart = Math.max(apart, ...a.map((x, i) => Math.abs(x - b[i])));
+    }
+    alone.dispose();
+    expect(apart).toBeLessThan(1e-6);
+  });
+
   it("has solid bodies: a bênção thrown from close lands on the other and moves it", async () => {
     const game = await jogo(90);
     const [kicker, other] = game.players;

@@ -51,15 +51,25 @@ export class Together {
       }
     });
     this.touching = false;
-    for (let k = 0; k < players[0].files.policy.frameSkip; k++) {
+    const steps = players[0].files.policy.frameSkip;
+    let before: [Float64Array, Float64Array] = [d.qpos as Float64Array, d.qvel as Float64Array];
+    for (let k = 0; k < steps; k++) {
+      if (k === steps - 1) before = [(d.qpos as Float64Array).slice(), (d.qvel as Float64Array).slice()];
       mujoco.mj_step(m, d);
       this.touching ||= this.touch();
     }
+    // Each body's own data ends as mj_step leaves it, as in training (ml/env.py): the new state, with the positions,
+    // contacts and the rest worked out at the state before the last substep. Worked out at the new state instead,
+    // what the networks saw was a substep ahead of what they learned on, and bodies fell in the jogo where alone they
+    // stood (three falls in 360 jogos, replayed alone from the same state: exp/fork-fall.ts).
     players.forEach((g, p) => {
       const own = g.model;
-      (g.data.qpos as Float64Array).set((d.qpos as Float64Array).subarray(p * own.nq, (p + 1) * own.nq));
-      (g.data.qvel as Float64Array).set((d.qvel as Float64Array).subarray(p * own.nv, (p + 1) * own.nv));
+      const [q, v] = [[p * own.nq, (p + 1) * own.nq], [p * own.nv, (p + 1) * own.nv]];
+      (g.data.qpos as Float64Array).set(before[0].subarray(q[0], q[1]));
+      (g.data.qvel as Float64Array).set(before[1].subarray(v[0], v[1]));
       mujoco.mj_forward(own, g.data);
+      (g.data.qpos as Float64Array).set((d.qpos as Float64Array).subarray(q[0], q[1]));
+      (g.data.qvel as Float64Array).set((d.qvel as Float64Array).subarray(v[0], v[1]));
     });
   }
 
