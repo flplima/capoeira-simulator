@@ -87,6 +87,7 @@ class GingaEnv(EpisodeReset, RewardTerms, gym.Env):
         shoves: float = 0.0,
         roams: float = 0.0,
         window: float = ENTRY_WINDOW,
+        late: float | None = None,
         ducks: float = 0.0,
     ):
         """skill: what episodes practise — "ginga" (no kicks), "kicks" (one kick per
@@ -96,8 +97,10 @@ class GingaEnv(EpisodeReset, RewardTerms, gym.Env):
         start_size: the kick size the curriculum starts at; shoves: the hardest push (N) a partner gives now and then;
         roams: the fastest (m/s) the ginga's spot moves over the floor;
         window: how far from its base a move may start (cycles; 0.5: at any moment of the ginga);
+        late: how far after it, if less (kicks fell from the late edge);
         ducks: s between two ducks in the ginga, on average (0: none)."""
         self.skill, self.shoves, self.roams, self.window, self.ducks = skill, shoves, roams, window, ducks
+        self.late = window if late is None else late
         self.practice = practice_moves(SKILL_MOVES.get(skill, KICK_MOVES), focus, only)
         self.m = mujoco.MjModel.from_xml_path(xml)
         self.d = mujoco.MjData(self.m)
@@ -408,5 +411,5 @@ class GingaEnv(EpisodeReset, RewardTerms, gym.Env):
             self.bpm = self._random_tempo()
         if self.vary_moves and not self.choreo.busy and self.rng.random() < self.control_dt / KICK_EVERY:
             side = "lr"[self.rng.integers(2)]
-            entry = ENTRY_CENTRE[side] + self.rng.uniform(-self.window, self.window)
+            entry = ENTRY_CENTRE[side] + self.entry_offset()
             self.choreo.schedule(self.practice[self.rng.integers(len(self.practice))], side, entry)

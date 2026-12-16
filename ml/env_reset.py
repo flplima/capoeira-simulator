@@ -50,6 +50,10 @@ class EpisodeReset:
     handback_file = "data/handbacks.npz"  # the recorded hand-backs (handbacks.py); a set under trial has its own
     handback_pool: dict | None = None
 
+    def entry_offset(self) -> float:
+        """Where a practised move starts from its base (cycles): up to window before it and late after it."""
+        return float(self.rng.uniform(-self.window, self.late))
+
     def duck(self) -> None:
         """Practising ducks (GingaEnv.ducks): now and then, at whatever moment the ginga is in, shallow or deep."""
         if self.ducks and self.rng.random() < self.control_dt / self.ducks:
@@ -133,12 +137,12 @@ class EpisodeReset:
             # practising the ginga it took over from the ginga network (and forgets it otherwise: alone, the
             # esquiva and kick networks fell 4–12 and 5–18 times in 30 s at each toque; the ginga network, never).
             side = options.get("side") or "lr"[self.rng.integers(2)]
-            self.choreo.schedule(move, side, ENTRY_CENTRE[side] + self.rng.uniform(-self.window, self.window))
+            self.choreo.schedule(move, side, ENTRY_CENTRE[side] + self.entry_offset())
             self.from_ginga, move = True, None
         if move is not None:
             # Start inside a kick (reference state initialisation covers every part of it).
             side = options.get("side") or "lr"[self.rng.integers(2)]
-            self.phase = (ENTRY_CENTRE[side] + self.rng.uniform(-self.window, self.window)) % 1.0
+            self.phase = (ENTRY_CENTRE[side] + self.entry_offset()) % 1.0
             duration = self.choreo.kicks.duration(move)
             kick_t = options.get("kick_t")
             if kick_t is None and self.skill in ("kicks", "esquiva") and self.rng.random() < 0.5:

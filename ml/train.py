@@ -76,7 +76,7 @@ class Agent(nn.Module):
 
 def make_env(seed: int, args: argparse.Namespace):
     def make() -> GingaEnv:
-        env = GingaEnv(seed=seed, max_seconds=40.0, skill=args.skill, focus=args.focus, only=args.only, start_size=args.start_size, shoves=args.shoves, roams=args.roams, window=args.window, ducks=args.ducks, falls=args.falls, **references(args.variant))
+        env = GingaEnv(seed=seed, max_seconds=40.0, skill=args.skill, focus=args.focus, only=args.only, start_size=args.start_size, shoves=args.shoves, roams=args.roams, window=args.window, late=args.late, ducks=args.ducks, falls=args.falls, **references(args.variant))
         env.handbacks = args.handbacks
         env.tempo_skew = args.tempo_skew
         if args.variant:
@@ -116,6 +116,7 @@ def main() -> None:
     parser.add_argument("--start-size", type=int, default=0, help="kick size the curriculum starts at (it grows on success)")
     parser.add_argument("--focus", default="", help="a move that gets half of the practice (a new or changed one)")
     parser.add_argument("--window", type=float, default=ENTRY_WINDOW, help="how far from its base a move may start (cycles; 0.5: at any moment of the ginga)")
+    parser.add_argument("--late", type=float, help="how far after its base a move may start, if less than --window (cycles)")
     parser.add_argument("--ducks", type=float, default=0.0, help="s between two ducks in the ginga, on average (0: none)")
     parser.add_argument("--variant", default="", help="a set of references under trial: data/ginga_ref_<variant>.npz, kicks_, esquiva_ and floor_ (default: the shipped ones)")
     parser.add_argument("--falls", default="data/falls.npz", help="the recorded falls a recover run starts from (falls.py)")
