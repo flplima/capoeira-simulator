@@ -66,6 +66,9 @@ BLEND_IN, BLEND_OUT = 0.35, 0.35
 # Where in the ginga cycle each leg can start a kick: around the base with that leg back.
 ENTRY_CENTRE = {"r": 0.0, "l": 0.5}
 ENTRY_WINDOW = 0.1
+# How far after its base a kick starts: the kick networks practise up to the base (train.py --late), as the late
+# edge fell (the right-leg meia-lua-de-frente on the base: 13 of 40 at 120 bpm).
+ENTRY_LATE = 0.0
 KICK_EVERY = 4.0  # s, on average, while training
 ANCHOR_LIMIT = 0.25  # m: furthest a kick follows its support foot away from the corner
 # s of ginga after a kick or an esquiva in a practice episode. The move's network drives the ginga that long

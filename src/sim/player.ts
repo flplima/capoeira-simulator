@@ -3,6 +3,7 @@ import { duck } from "./duck";
 import { requestNow } from "./requests";
 import { type Tell, told } from "./tell";
 import { PER_POINT, SENSED, Sense } from "./sense";
+import { FOOT_UP, Turns } from "./turns";
 import type { LiveGinga } from "./simulation";
 import type { Move, Side } from "./types";
 
@@ -20,19 +21,15 @@ const PLACED = [0.15, 0.35];
 const STILL = 0.6;
 /** The other's hips this low (m) are on the floor: no kick until it is up. */
 const DOWN = 0.55;
-/** A foot of the other this high (m) and this near (m, on the floor, from the player's hips) is a kick coming. */
-const FOOT_UP = 0.5;
 /** A foot this high (m) has left the ginga: the other is starting a kick. */
 const FOOT_LEAVES = 0.3;
+/** A foot of the other up (turns.ts FOOT_UP) this near (m, on the floor, from the player's hips) is a kick coming. */
 const NEAR = 1.5;
 /** s between two kicks: at least, and up to this much more. */
 const KICK_EVERY = [6, 5];
 
 /** s after the other's kick before the player's own: at least, and up to this much more. */
 const TURN = [1.5, 2];
-/** s after its own kick that a player waits to see one of the other's before it kicks again anyway (the other may be
- * down, or only dodging): at least, and up to this much more, so the two players' waits do not run out together. */
-const TAKE_TURN = [15, 5];
 
 /** How hard the player walks and turns for each m and rad it is off, up to PACE of the ginga's fastest: moves
  * started from a faster walk topple the body (24 falls in 12 minutes of jogo at full speed, 7 at half). */
@@ -61,12 +58,7 @@ export class ScriptedPlayer {
   private nextKick: number;
   private placed = false;
   private still = 0;
-  /** The players take turns: one kicks, the other answers. Whether the other has kicked since this player's last
-   * kick, and when that was. Two kicks waiting for their bases started on the same step (the two gingas run half a
-   * cycle apart, so one's right base is the other's left), met in the air and toppled both bodies: 26 of 42 kicks
-   * that fell in 120 jogos at 72 bpm. */
-  private answered: boolean;
-  private waitUntil: number;
+  private readonly turns: Turns;
   /** What the player asked for, for whoever counts the jogo. */
   kicks = 0;
   dodges = 0;
@@ -81,8 +73,7 @@ export class ScriptedPlayer {
   ) {
     this.sense = new Sense(me, other);
     this.nextKick = me.time + KICK_EVERY[0] * random();
-    this.answered = first;
-    this.waitUntil = me.time + TAKE_TURN[0] + TAKE_TURN[1] * random();
+    this.turns = new Turns(random, me.time, first);
   }
 
   /** Back in the ginga long enough since the last move or fall to start another. */
@@ -99,9 +90,7 @@ export class ScriptedPlayer {
     if (!s[HIPS + 6] || (me.mode !== "ginga" && me.mode !== "waiting")) return;
     const hips = (me.data.qpos as Float64Array)[1];
     const raised = (height: number, near = NEAR) => SIDES.find((_, i) => s[FEET[i] + 6] && s[FEET[i] + 1] + hips > height && Math.hypot(s[FEET[i]], s[FEET[i] + 2]) < near);
-    // Any kick of the other gives the player its turn, near or not (a joelhada's foot stays away); a foot this high
-    // is a kick's, not a ginga step's.
-    if (raised(FOOT_UP, Infinity)) this.answered = true;
+    this.turns.watch(s, hips);
     // With a tell (tell.ts), a kick of the other is seen in its wind-up, before its foot leaves the floor: two kicks
     // started together met in the air and toppled both bodies (6 of the 9 kicks that fell in 30 jogos at 120 bpm).
     if (raised(FOOT_LEAVES) || (this.tell && told(this.tell, s))) {
@@ -135,12 +124,11 @@ export class ScriptedPlayer {
     } else if (!this.placed) {
       if (this.rested) Object.assign(me.nav, { forward: clamp(WALK * (distance - this.apart)), turn: clamp(TURN_GAIN * bearing) });
       this.still = 0;
-    } else if (me.time >= this.nextKick && this.still >= STILL && this.rested && s[HIPS + 1] + hips > DOWN && (this.answered || me.time > this.waitUntil)) {
+    } else if (me.time >= this.nextKick && this.still >= STILL && this.rested && s[HIPS + 1] + hips > DOWN && this.turns.mine(me.time)) {
       const kick = this.moves.kicks[Math.floor(this.random() * this.moves.kicks.length)];
       if (me.request(kick)) {
         this.kicks++;
-        this.answered = false;
-        this.waitUntil = me.time + TAKE_TURN[0] + TAKE_TURN[1] * this.random();
+        this.turns.kicked(me.time);
       }
       this.nextKick = me.time + KICK_EVERY[0] + KICK_EVERY[1] * this.random();
     }

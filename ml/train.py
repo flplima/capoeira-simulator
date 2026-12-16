@@ -25,7 +25,7 @@ import torch
 from torch import nn
 
 from env import GingaEnv
-from env_consts import ENTRY_WINDOW, KICK_TERMS, SIGMA_INIT, SIGMA_ROWS, SIGMA_WARMUP, TEMPO_SKEW, TERMS, references
+from env_consts import ENTRY_LATE, ENTRY_WINDOW, KICK_TERMS, SIGMA_INIT, SIGMA_ROWS, SIGMA_WARMUP, TEMPO_SKEW, TERMS, references
 from env_math import tighten
 from train_log import ends_stats, tolerance_stats
 
@@ -116,7 +116,7 @@ def main() -> None:
     parser.add_argument("--start-size", type=int, default=0, help="kick size the curriculum starts at (it grows on success)")
     parser.add_argument("--focus", default="", help="a move that gets half of the practice (a new or changed one)")
     parser.add_argument("--window", type=float, default=ENTRY_WINDOW, help="how far from its base a move may start (cycles; 0.5: at any moment of the ginga)")
-    parser.add_argument("--late", type=float, help="how far after its base a move may start, if less than --window (cycles)")
+    parser.add_argument("--late", type=float, default=ENTRY_LATE, help="how far after its base a move may start (cycles)")
     parser.add_argument("--ducks", type=float, default=0.0, help="s between two ducks in the ginga, on average (0: none)")
     parser.add_argument("--variant", default="", help="a set of references under trial: data/ginga_ref_<variant>.npz, kicks_, esquiva_ and floor_ (default: the shipped ones)")
     parser.add_argument("--falls", default="data/falls.npz", help="the recorded falls a recover run starts from (falls.py)")

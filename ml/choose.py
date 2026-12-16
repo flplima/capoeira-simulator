@@ -3,8 +3,8 @@
     uv run python choose.py runs/expert_ginga/last.pt --kicks runs/expert_kicks/last.pt   # → data/choices.json
     uv run python choose.py ... --only martelo --legs martelo:l:110   # one move, left leg only from 110 bpm
 
-A kick can start from the base with either leg back, a little before or
-after the exact base (ENTRY_WINDOW). Which start is best depends on where in
+A kick can start from the base with either leg back, on the exact base or
+a little before it (ENTRY_WINDOW, ENTRY_LATE). Which start is best depends on where in
 the ginga the request arrives and on the tempo: waiting costs time, an early
 or late entry can cost balance. So for every move, tempo and moment of the
 request, the trained policy tries every leg and entry in simulation, from a
@@ -25,11 +25,11 @@ import numpy as np
 from brain import Brain
 from env import GingaEnv
 from env_consts import references
-from env_consts import DODGES, ENTRY_CENTRE, ENTRY_WINDOW, FRAME_SKIP, KICK_MOVES, MAX_BPM, MIN_BPM
+from env_consts import DODGES, ENTRY_CENTRE, ENTRY_LATE, ENTRY_WINDOW, FRAME_SKIP, KICK_MOVES, MAX_BPM, MIN_BPM
 
 TEMPOS = [60.0, 78.0, 96.0, 114.0, 130.0]
 BINS = 16  # request moments per ginga cycle
-OFFSETS = np.linspace(-ENTRY_WINDOW, ENTRY_WINDOW, 5)
+OFFSETS = np.linspace(-ENTRY_WINDOW, ENTRY_LATE, 3)  # starts the networks practised: the ponteira 0.1 after its base fell 4 of 4
 WAIT_COST = 0.15  # score lost per second of waiting
 AFTER = 1.0  # s of ginga after the kick that must stay upright too
 AROUND = (-6.0, 0.0, 6.0)  # bpm around each tempo a start is also tried at: it counts for its worst try

@@ -62,16 +62,19 @@ describe("the jogo", () => {
     expect(first.dodges + second.dodges).toBeGreaterThan(0);
   }, 120_000);
 
-  it("has the scripted players take turns: both kick, and never start together", async () => {
+  it.each([
+    ["scripted", undefined],
+    ["trained", "player.json"],
+  ])("has the %s players take turns: both kick, and never start together", async (_, player) => {
     // Two kicks started together met in the air and toppled both bodies; one answers the other once it has seen it.
-    const game = await jogo(90);
+    const game = await jogo(120, player);
     const dt = game.players[0].controlDt;
     const DODGES = ["esquiva", "esquiva-baixa", "cocorinha"];
     const kicking = (g: LiveGinga) => g.move !== null && !DODGES.includes(g.move);
     const starts: number[][] = [[], []];
     const was = [false, false];
-    for (let t = 0; t < 60; t += dt) {
-      game.update(dt, 90, null);
+    for (let t = 0; t < 90; t += dt) {
+      game.update(dt, 120, null);
       game.players.forEach((g, p) => {
         if (kicking(g) && !was[p]) starts[p].push(t);
         was[p] = kicking(g);

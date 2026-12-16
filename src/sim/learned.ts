@@ -4,6 +4,7 @@ import { requestNow } from "./requests";
 import { PER_POINT, SENSED, Sense } from "./sense";
 import type { LiveGinga } from "./simulation";
 import { forward, type Layer, type Tell, told } from "./tell";
+import { Turns } from "./turns";
 import type { Move, Side } from "./types";
 
 // A player that is a trained network (ml/teach_player.py, ml/train_player.py) in the place of the scripted one:
@@ -40,6 +41,7 @@ export class LearnedPlayer {
   private wasKicking = false;
   private steps = 0;
   private walk = [0, 0, 0];
+  private readonly turns: Turns;
 
   constructor(
     readonly me: LiveGinga,
@@ -47,10 +49,12 @@ export class LearnedPlayer {
     readonly random: () => number,
     readonly moves: { kicks: Move[]; dodges: Move[] },
     readonly net: PlayerNet,
+    first = true,
   ) {
     this.sense = new Sense(me, other);
     this.since = net.rules.rest;
     this.turn = net.rules.turn - net.rules.again * random();
+    this.turns = new Turns(random, me.time, first);
   }
 
   private isKick(move: string | null | undefined) {
@@ -68,6 +72,7 @@ export class LearnedPlayer {
     const hips = (me.data.qpos as Float64Array)[1];
     this.turn = FEET.some((at) => s[at + 6] && s[at + 1] + hips > rules.lifted) ? 0 : this.turn + me.controlDt;
     if (this.wasKicking && !kicking) this.turn = rules.turn - rules.again;
+    this.turns.watch(s, hips);
     this.wasKicking = kicking;
     if (this.steps++ % rules.decide === 0) this.decide(s, kicking, waiting);
     Object.assign(me.nav, { forward: 0, side: 0, turn: 0 });
@@ -76,7 +81,10 @@ export class LearnedPlayer {
       if (this.wind.left > 0) return;
       const { move } = this.wind;
       this.wind = null;
-      if (me.request(move)) this.kicks++;
+      if (me.request(move)) {
+        this.kicks++;
+        this.turns.kicked(me.time);
+      }
     } else if (!me.busy && this.since >= rules.rest) {
       // Walking on the way back from a move topples the body.
       const [forward, side, turn] = this.walk;
@@ -113,8 +121,10 @@ export class LearnedPlayer {
       held = false;
     }
     if (choice === "ginga" || this.since < rules.rest || held || me.busy) return;
-    if (this.isKick(choice)) this.wind = { move: choice as Move, left: rules.still };
-    else if ((choice !== "duck" && requestNow(me, this.moves.dodges, choice.slice(-1) as Side)) || duck(me)) this.dodges++;
+    // A kick waits for the player's turn (turns.ts): the network chooses its kicks without one.
+    if (this.isKick(choice)) {
+      if (this.turns.mine(me.time)) this.wind = { move: choice as Move, left: rules.still };
+    } else if ((choice !== "duck" && requestNow(me, this.moves.dodges, choice.slice(-1) as Side)) || duck(me)) this.dodges++;
   }
 
   /** The leg a kick of the other is coming with, as the tell network reads it in what the player senses. */
