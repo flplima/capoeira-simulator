@@ -20,7 +20,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from env_consts import DODGES
+from env_consts import DODGE_EDGE, DODGES, DUCK_DODGE
 from env_reset import duck_joints
 from roda import SENSED, STEP, Roda
 from sense import PER_POINT, SIZE, Sense
@@ -102,23 +102,24 @@ class JogoEnv:
             rows.append(np.concatenate([self.seen[p], np.array(own, float)]))
         return np.array(rows)
 
-    def _row(self, choreo, table: list) -> dict:
-        """A choices table's entry for the body's tempo and for the stretch of the ginga cycle it is in."""
+    def _row(self, choreo, table: list, phase: float | None = None) -> dict:
+        """A choices table's entry for the body's tempo and for the stretch of the ginga cycle it is in (or phase)."""
         choices = self.choices
         t = int(np.argmin([abs(x - choreo.bpm) for x in choices["tempos"]]))
-        return table[t][int(choreo.phase * choices["bins"]) % choices["bins"]]
+        return table[t][int(((choreo.phase if phase is None else phase) % 1) * choices["bins"]) % choices["bins"]]
 
     def _dodge(self, p: int, toward: str) -> None:
-        """An esquiva started at once to the side asked for if one stands there, else to the other; else a duck."""
+        """An esquiva started at once to the side asked for if one stands there and half a stretch either side, else to the
+        other; else a duck."""
         choreo = self.roda.players[p]
         for sides in (toward, "rl"):
             for move in ESQUIVAS:
-                stands = self._row(choreo, self.choices["now"][move])
-                side = max(sides, key=lambda s: stands[s])
-                if stands[side]:
+                near = [self._row(choreo, self.choices["now"][move], choreo.phase + d) for d in (-DODGE_EDGE, DODGE_EDGE)]
+                side = max(sides, key=lambda s: min(b[s] for b in near))
+                if min(b[side] for b in near):
                     choreo.schedule(move, side, choreo.phase)
                     return
-        choreo.duck()
+        choreo.duck(DUCK_DODGE)
 
     def _ask(self, p: int, choice: str, reward: np.ndarray) -> None:
         choreo = self.roda.players[p]
@@ -132,7 +133,7 @@ class JogoEnv:
             self.wind[p] = (choice, STILL)
             return
         if choice == "duck":
-            choreo.duck()
+            choreo.duck(DUCK_DODGE)
         else:
             self._dodge(p, choice[-1])
         self.count["dodges"] += 1

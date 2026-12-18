@@ -149,6 +149,9 @@ DUCK_BACK = 0.04
 DUCK_GUARD = (1.9, 0.25, 0.0, 1.9)
 DUCK_GUARDED = 0.5
 DUCK_DEPTH = 0.5  # the shallowest duck practised, as a share of the whole one
+DUCK_DODGE = 0.7  # how deep a jogo's player ducks under a kick (src/sim/duck.ts DODGE)
+# How near (share of the cycle) a dodge's moment may be to one where choose.py found it falling (src/sim/requests.ts EDGE)
+DODGE_EDGE = 1 / 32
 
 
 def references(variant: str = "") -> dict:
