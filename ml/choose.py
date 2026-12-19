@@ -35,6 +35,17 @@ WAIT_COST = 0.15  # score lost per second of waiting
 AFTER = 2.0  # s of ginga after the kick that must stay upright too: the left-leg meia-lua-de-frente on its base fell
 # 1.4–1.7 s after it in 5 of about 17 jogo kicks at 72 bpm, all standing 1 s after it
 AROUND = (-6.0, 0.0, 6.0)  # bpm around each tempo a start is also tried at: it counts for its worst try
+# Starts that stand from a ginga alone but topple the body in the app's jogos (two bodies, scripts/measure-jogo.ts),
+# and the start of the same leg that stood there instead: move, leg, entries, the entry used for them, and the rows
+# (bpm). The left ponteira at 0.4 started all 6 of its falls at 72 bpm in 720 jogos per player type, and 0.5 took
+# them to 0 (0.45 was not tried there); the right meia-lua-de-frente at 0.95, asked for between 0.875 and 0.94 of
+# the cycle, started 4 of its 5, and 0.9 took its falls at 72 bpm from 3 to 1 (0.0 from 3 to 2). Watching 4 s after
+# the kick instead of AFTER did not find either, and 0.9 is a start this table does not try from there.
+JOGO_ENTRIES = [("ponteira", "l", (0.4, 0.45), 0.5, 60, 78), ("meia-lua-de-frente", "r", (0.95,), 0.9, 60, 114)]
+# The legs a kick keeps to over a range of tempos for the same reason (move:side:bpm, as --legs, which adds to them):
+# the right martelo and queixada at 114-130 bpm (ba0def5), the right ponteira at 120 (89cecc5) and the left
+# meia-lua-de-frente at 72 (b68db26) fell in jogos and not here.
+JOGO_LEGS = ["martelo:l:110", "queixada:l:110", "ponteira:l:110", "meia-lua-de-frente:r:-96"]
 ENTRY_FALLS = 0.05  # a leg and entry whose tries at any one tempo near a row's, from every request moment, fall more often than this is not used there
 
 
@@ -55,14 +66,14 @@ def main() -> None:
     parser.add_argument("--size", type=int, help="kick size level (kicks.py AMPLITUDES index; default the full kick)")
     parser.add_argument("--at-once", action="store_true", help="only the dodges' table of starts at once; every move keeps its choices")
     parser.add_argument("--only", help="comma-separated moves to choose for; the others keep their choices")
-    parser.add_argument("--legs", action="append", default=[], help="move:side:bpm, that move kicks only with that leg from that tempo up (e.g. martelo:l:110), or within lo-hi (either may be left out)")
+    parser.add_argument("--legs", action="append", default=[], help="move:side:bpm, besides JOGO_LEGS: that move kicks only with that leg from that tempo up (e.g. martelo:l:110), or within lo-hi (either may be left out)")
     parser.add_argument("--variant", default="", help="a set of references under trial (env_consts.references; default: the shipped ones)")
     args = parser.parse_args()
     brain = Brain(args.checkpoint, args.kicks, esquiva=args.esquiva)
     moves = (KICK_MOVES if args.kicks else []) + (DODGES if args.esquiva else [])
     if args.only:
         moves = [move for move in moves if move in args.only.split(",")]
-    legs = {move: (side, *tempo_range(bpm)) for move, side, bpm in (rule.split(":") for rule in args.legs)}
+    legs = {move: (side, *tempo_range(bpm)) for move, side, bpm in (rule.split(":") for rule in JOGO_LEGS + args.legs)}
     env = GingaEnv(max_seconds=1e9, seed=0, **references(args.variant))
     m, d = env.m, env.d
     if args.size is not None:
@@ -175,6 +186,10 @@ def main() -> None:
                     score = quality - WAIT_COST * wait
                     if best is None or score > best["score"]:
                         best = {"side": side, "entry": round(float(entry), 4), "score": round(score, 4), "quality": round(quality, 4), "wait": round(wait, 3)}
+                for name, side, entries, instead, lo, hi in JOGO_ENTRIES:
+                    if best and name == move and lo <= bpm <= hi and best["side"] == side and best["entry"] in entries:
+                        wait = ((instead - request) % 1.0) * env.ref.period(bpm)
+                        best = {**best, "entry": instead, "score": round(best["quality"] - WAIT_COST * wait, 4), "wait": round(wait, 3)}
                 row.append(best)
             rows.append(row)
             sides = "".join(c["side"] for c in row)
