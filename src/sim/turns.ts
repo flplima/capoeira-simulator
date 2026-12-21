@@ -7,7 +7,7 @@ import { PER_POINT, SENSED } from "./sense";
 
 /** s after its own kick that a player waits to see one of the other's before it kicks again anyway (the other may be
  * down, or only dodging): at least, and up to this much more, so the two players' waits do not run out together. */
-const TAKE_TURN = [15, 5];
+const TAKE_TURN = [22, 6];
 /** A foot of the other this high (m) is a kick's, near or not (a joelhada's foot stays away), not a ginga step's. */
 export const FOOT_UP = 0.5;
 
