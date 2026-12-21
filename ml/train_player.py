@@ -52,10 +52,10 @@ class Player(nn.Module):
         return act, self.log_prob(obs, act)[0], self.critic(obs).squeeze(-1)
 
 
-def jogos(conn, seeds: list[int]) -> None:
+def jogos(conn, seeds: list[int], choices: str) -> None:
     """A process playing several jogos: it takes both players' actions for each and answers with their inputs,
     rewards, whether the jogo ended (a new one has started) and the inputs it ended on; "tally" asks for the counts."""
-    envs = [JogoEnv(seed) for seed in seeds]
+    envs = [JogoEnv(seed, choices=choices) for seed in seeds]
     conn.send(np.stack([env.observe() for env in envs]))
     while (message := conn.recv()) is not None:
         if isinstance(message, str):
@@ -74,12 +74,12 @@ def jogos(conn, seeds: list[int]) -> None:
 class Jogos:
     """Jogos played side by side in `workers` processes, their players flattened: 2 × envs rows."""
 
-    def __init__(self, envs: int, workers: int):
+    def __init__(self, envs: int, workers: int, choices: str = "data/choices.json"):
         self.pipes, self.sizes = [], [len(part) for part in np.array_split(np.arange(envs), workers)]
         seed = 0
         for size in self.sizes:
             here, there = mp.Pipe()
-            mp.Process(target=jogos, args=(there, list(range(seed, seed + size))), daemon=True).start()
+            mp.Process(target=jogos, args=(there, list(range(seed, seed + size)), choices), daemon=True).start()
             self.pipes.append(here)
             seed += size
         self.obs = np.concatenate([pipe.recv() for pipe in self.pipes]).reshape(-1, OBS)
@@ -115,9 +115,9 @@ def save(path: Path, player: Player, norm: RunningNorm) -> None:
     torch.save({"player": player.state_dict(), "mean": norm.mean, "var": norm.var, "count": norm.count, "obs": OBS, "choices": CHOICES}, path)
 
 
-def evaluate(path: str, minutes: float) -> None:
+def evaluate(path: str, minutes: float, choices: str = "data/choices.json") -> None:
     player, norm = load(path)
-    env = JogoEnv(seed=1000)
+    env = JogoEnv(seed=1000, choices=choices)
     obs = env.observe()
     for _ in range(round(minutes * 60 / (DECIDE * STEP))):
         with torch.no_grad():
@@ -138,16 +138,18 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--horizon", type=int, default=128)
     parser.add_argument("--lr", type=float, default=3e-4)
+    parser.add_argument("--entropy", type=float, default=ENTROPY)
+    parser.add_argument("--choices", default="data/choices.json")
     parser.add_argument("--warm", type=int, default=0, help="iterations at the start that train only the critic: for an --init that was taught (teach_player.py) and has none")
     args = parser.parse_args()
     if args.eval:
-        return evaluate(args.eval, args.minutes)
+        return evaluate(args.eval, args.minutes, args.choices)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     torch.set_num_threads(1)
     player, norm = load(args.init) if args.init else (Player(), RunningNorm(OBS))
     optimizer = torch.optim.Adam(player.parameters(), lr=args.lr)
-    envs = Jogos(args.envs, args.workers)
+    envs = Jogos(args.envs, args.workers, args.choices)
     T, N = args.horizon, 2 * args.envs
     obs_buf, act_buf = np.zeros((T, N, OBS), np.float32), np.zeros((T, N, 1 + NAV), np.float32)
     logp_buf, rew_buf, done_buf, val_buf = (np.zeros((T, N), np.float32) for _ in range(4))
@@ -185,7 +187,7 @@ def main() -> None:
                     advantage = (advantage - advantage.mean()) / (advantage.std() + 1e-8)
                     policy = -torch.min(ratio * advantage, ratio.clamp(1 - CLIP, 1 + CLIP) * advantage).mean()
                     learns = float(iteration >= args.warm)
-                    loss = learns * policy + 0.5 * (player.critic(obs).squeeze(-1) - ret).pow(2).mean() - learns * ENTROPY * entropy.mean()
+                    loss = learns * policy + 0.5 * (player.critic(obs).squeeze(-1) - ret).pow(2).mean() - learns * args.entropy * entropy.mean()
                     optimizer.zero_grad()
                     loss.backward()
                     nn.utils.clip_grad_norm_(player.parameters(), 0.5)

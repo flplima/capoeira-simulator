@@ -50,9 +50,10 @@ FEET = [SENSED.index(f"foot_{side}") * PER_POINT for side in "lr"]
 HIPS = SENSED.index("hips") * PER_POINT
 
 CLOSE = 0.3  # m: a kick passing this near the other's body is a kick that asks for a dodge
-KEEP = (1.6, 2.0)  # m between the hips that costs nothing
-# A dodge gives up the player's own next kick, so dodging a kick has to earn more than throwing one.
-EARN = {"close": 0.5, "dodged": 1.0, "hit": -3.0, "answer": 0.3, "idle": -0.3, "touch": -0.05, "apart": -0.05}
+KEEP = (1.78, 2.02)  # m between the hips that costs nothing (below 1.75 m kicks collide with dodges in physics)
+# A dodge gives up the player's own next kick, so dodging a kick has to earn more than throwing one;
+# close kicks have to outweigh the risk of a rare hit, else self-play stops kicking altogether.
+EARN = {"close": 1.2, "dodged": 1.5, "hit": -3.0, "answer": 0.3, "idle": -0.3, "touch": -0.1, "apart": -0.15}
 
 
 class JogoEnv:
