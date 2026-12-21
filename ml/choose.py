@@ -50,6 +50,7 @@ JOGO_ENTRIES = [
     ("meia-lua-de-frente", "r", (0.95,), 0.9, 60, 114),
     ("joelhada", "r", (0.9, 0.95), 0.0, 114, 130),
     ("queixada", "l", (0.4,), 0.5, 96, 96),
+    ("martelo", "l", (0.5,), 0.4, 114, 130),
 ]
 # The legs a kick keeps to over a range of tempos for the same reason (move:side:bpm, as --legs, which adds to them):
 # the right martelo and queixada at 114-130 bpm (ba0def5), the right ponteira from 90 bpm up (89cecc5 at 120; at 90
