@@ -39,9 +39,15 @@ AROUND = (-6.0, 0.0, 6.0)  # bpm around each tempo a start is also tried at: it 
 # and the start of the same leg that stood there instead: move, leg, entries, the entry used for them, and the rows
 # (bpm). The left ponteira at 0.4 started all 6 of its falls at 72 bpm in 720 jogos per player type, and 0.5 took
 # them to 0 (0.45 was not tried there); the right meia-lua-de-frente at 0.95, asked for between 0.875 and 0.94 of
-# the cycle, started 4 of its 5, and 0.9 took its falls at 72 bpm from 3 to 1 (0.0 from 3 to 2). Watching 4 s after
-# the kick instead of AFTER did not find either, and 0.9 is a start this table does not try from there.
-JOGO_ENTRIES = [("ponteira", "l", (0.4, 0.45), 0.5, 60, 78), ("meia-lua-de-frente", "r", (0.95,), 0.9, 60, 114)]
+# the cycle, started 4 of its 5, and 0.9 took its falls at 72 bpm from 3 to 1 (0.0 from 3 to 2); the right joelhada
+# at 0.9 started all 3 learned falls at 120 bpm in 4 seed sets (and fell 56/98 on recorded starts), and 0.0 — which
+# 130 bpm already picks — took them to 0 (0/98 on recorded starts, 120 bpm falls 6 -> 2). Watching 4 s after
+# the kick instead of AFTER did not find them, and 0.9 is a start this table does not try from there.
+JOGO_ENTRIES = [
+    ("ponteira", "l", (0.4, 0.45), 0.5, 60, 78),
+    ("meia-lua-de-frente", "r", (0.95,), 0.9, 60, 114),
+    ("joelhada", "r", (0.9, 0.95), 0.0, 114, 130),
+]
 # The legs a kick keeps to over a range of tempos for the same reason (move:side:bpm, as --legs, which adds to them):
 # the right martelo and queixada at 114-130 bpm (ba0def5), the right ponteira at 120 (89cecc5) and the left
 # meia-lua-de-frente at 72 (b68db26) fell in jogos and not here.
