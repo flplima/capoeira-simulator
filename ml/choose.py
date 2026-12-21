@@ -37,15 +37,16 @@ AFTER = 2.0  # s of ginga after the kick that must stay upright too: the left-le
 AROUND = (-6.0, 0.0, 6.0)  # bpm around each tempo a start is also tried at: it counts for its worst try
 # Starts that stand from a ginga alone but topple the body in the app's jogos (two bodies, scripts/measure-jogo.ts),
 # and the start of the same leg that stood there instead: move, leg, entries, the entry used for them, and the rows
-# (bpm). The left ponteira at 0.4 started all 6 of its falls at 72 bpm in 720 jogos per player type, and 0.5 took
-# them to 0 (0.45 was not tried there); the right meia-lua-de-frente at 0.95, asked for between 0.875 and 0.94 of
-# the cycle, started 4 of its 5, and 0.9 took its falls at 72 bpm from 3 to 1 (0.0 from 3 to 2); the right joelhada
-# at 0.9 started all 3 learned falls at 120 bpm in 4 seed sets (and fell 56/98 on recorded starts), and 0.0 — which
-# 130 bpm already picks — took them to 0 (0/98 on recorded starts, 120 bpm falls 6 -> 2); the left queixada at 0.4
-# fell at 90 bpm while 0.5 stood across 960 jogos. Watching 4 s after the kick instead of AFTER did not find them,
-# and 0.9 is a start this table does not try from there.
+# (bpm). The left ponteira at 0.4/0.45 started all 6 of its falls at 72 bpm in 720 jogos per player type and both
+# 90 bpm learned falls in 720 jogos (while 0.5 took 90 bpm learned falls to 0/240 and cut touches 28 -> 9; 114 bpm
+# keeps 0.45, where 0.5 fell 1/15 at 108 and +2 across 480 jogos); the right meia-lua-de-frente at 0.95, asked for
+# between 0.875 and 0.94 of the cycle, started 4 of its 5, and 0.9 took its falls at 72 bpm from 3 to 1 (0.0 from 3
+# to 2); the right joelhada at 0.9 started all 3 learned falls at 120 bpm in 4 seed sets (and fell 56/98 on recorded
+# starts), and 0.0 — which 130 bpm already picks — took them to 0 (0/98 on recorded starts, 120 bpm falls 6 -> 2);
+# the left queixada at 0.4 fell at 90 bpm while 0.5 stood across 960 jogos. Watching 4 s after the kick instead of
+# AFTER did not find them, and 0.9 is a start this table does not try from there.
 JOGO_ENTRIES = [
-    ("ponteira", "l", (0.4, 0.45), 0.5, 60, 78),
+    ("ponteira", "l", (0.4, 0.45), 0.5, 60, 96),
     ("meia-lua-de-frente", "r", (0.95,), 0.9, 60, 114),
     ("joelhada", "r", (0.9, 0.95), 0.0, 114, 130),
     ("queixada", "l", (0.4,), 0.5, 96, 96),

@@ -35,9 +35,9 @@ NAV = 3  # forward, sideways, turn: each -1 to 1
 DECIDE = 3  # control steps between two decisions (0.09 s)
 EPISODE = 30.0  # s of jogo
 REST = 2.0  # s of ginga after a move before the next
-STILL = 0.6  # s standing still before a kick
+STILL = 1.5  # s standing still before a kick
 ROAM = 0.2  # m/s, the fastest the ginga's triangle moves (src/sim/choreography.ts)
-PACE = 0.5  # the share of that speed and of its turning a player walks at: moves started from a faster walk topple the body
+PACE = 0.35  # the share of that speed and of its turning a player walks at: moves started from a faster walk topple the body
 SPIN = 1.15  # rad/s it turns at most, as the swing leg is in the air
 TEMPOS = (66.0, 125.0)
 APART = (1.4, 2.4)  # m between the players as a jogo starts
@@ -50,10 +50,10 @@ FEET = [SENSED.index(f"foot_{side}") * PER_POINT for side in "lr"]
 HIPS = SENSED.index("hips") * PER_POINT
 
 CLOSE = 0.3  # m: a kick passing this near the other's body is a kick that asks for a dodge
-KEEP = (1.78, 2.02)  # m between the hips that costs nothing (below 1.75 m kicks collide with dodges in physics)
+KEEP = (1.84, 2.06)  # m between the hips that costs nothing (below 1.84 m kicks collide with dodges in physics)
 # A dodge gives up the player's own next kick, so dodging a kick has to earn more than throwing one;
 # close kicks have to outweigh the risk of a rare hit, else self-play stops kicking altogether.
-EARN = {"close": 1.2, "dodged": 1.5, "hit": -3.0, "answer": 0.3, "idle": -0.3, "touch": -0.1, "apart": -0.15}
+EARN = {"close": 1.2, "dodged": 1.5, "hit": -3.0, "answer": 0.3, "idle": -0.3, "touch": -0.1, "apart": -0.15, "jerk": -0.15, "walk": -0.05}
 
 
 class JogoEnv:
@@ -76,6 +76,7 @@ class JogoEnv:
             choreo.duck_t = None
         self.roda.pose()
         self.since = [REST, REST]  # s of ginga since each player's last move
+        self.prev_nav = np.zeros((2, NAV))
         self.wind: list[tuple[str, float] | None] = [None, None]  # the kick each stands still for, and for how long yet
         self.kick: list[dict | None] = [None, None]  # the kick each is in: the nearest it came, whether the other dodged
         self.turn = list(self.rng.uniform(TURN - AGAIN, TURN, 2))  # s since it was last the other's turn, for each player
@@ -203,6 +204,9 @@ class JogoEnv:
                 self.turn[p] = 0.0 if up else self.turn[p] + STEP
             self._watch(reward)
         apart = float(np.linalg.norm(self.roda.d.qpos[[0, 2]] - self.roda.d.qpos[[nq, nq + 2]]))
+        nav = np.clip(actions[:, 1:], -1.0, 1.0)
+        reward += EARN["jerk"] * np.sum((nav - self.prev_nav) ** 2, axis=1) + EARN["walk"] * np.sum(nav ** 2, axis=1)
+        self.prev_nav = nav
         reward += EARN["apart"] * (max(KEEP[0] - apart, 0.0) + max(apart - KEEP[1], 0.0))
         if not any(self.kick) and self.roda.touching():
             self.count["touching"] += 1
