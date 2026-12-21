@@ -348,7 +348,7 @@ export class LiveGinga {
     force[6 * this.chestId] = this.pushLeft > 0 ? this.pushForce[0] : 0;
     force[6 * this.chestId + 2] = this.pushLeft > 0 ? this.pushForce[1] : 0;
     this.pushLeft = Math.max(this.pushLeft - 1, 0);
-    brace(this, this.recover !== null);
+    brace(this, this.recover !== null || this.move === "meia-lua-de-compasso");
   }
 
   /** The second half, once the physics has stepped 0.03 s: move the cycle on. */

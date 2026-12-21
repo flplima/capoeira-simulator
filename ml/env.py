@@ -20,6 +20,7 @@ from env_clips import Floor, Kicks, Reference
 from env_consts import (
     ACTION_SCALE,
     ALLOWED_CONTACT,
+    BRACED_MOVES,
     DIVE,
     DIVE_UNTIL,
     DODGES,
@@ -392,9 +393,8 @@ class GingaEnv(EpisodeReset, RewardTerms, gym.Env):
             self.m.actuator_forcerange[i] = -force, force
 
     def act(self, action: np.ndarray) -> None:
-        """PD targets: the reference one control step ahead plus the policy's correction; the arms brace
-        while falling and getting up."""
-        self.brace(self.choreo.recover is not None)
+        """PD targets: reference ahead + policy offset; arms brace during recovery and hand-plant moves."""
+        self.brace(self.choreo.recover is not None or self.choreo.move in BRACED_MOVES)
         target = self.choreo.target(self.control_dt)[0]
         ctrl = target[self.joint_qpos] + ACTION_SCALE * np.clip(action, -1, 1)
         self.d.ctrl[:] = np.clip(ctrl, self.ctrl_lo, self.ctrl_hi)

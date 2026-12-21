@@ -94,6 +94,7 @@ RECOVER_TAIL = 2.0  # s of ginga after getting up in a recovery-practice episode
 # the arm motors' stiffness (N·m/rad) and torque limit (N·m) become these (the ginga's are ~half; damping
 # stays critical). The ginga and the kicks keep the relaxed arms they were trained with.
 STRONG_ARMS = {"shoulder": (300.0, 100.0), "elbow": (250.0, 80.0)}
+BRACED_MOVES = {"meia-lua-de-compasso"}
 # On the way up, the reference waits for a body that lags behind it: its clock slows from full speed with the
 # hips WAIT_FROM (m) off the reference's to MIN_PACE of it at WAIT_FROM + WAIT_SPAN — getting up from the floor
 # is done at the body's own pace, not the clip's.

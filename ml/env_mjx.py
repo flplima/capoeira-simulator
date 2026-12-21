@@ -34,7 +34,7 @@ class MjxGingaEnv(MjxTarget, MjxReset, MjxStep):
         variant: str = "",
     ):
         self.skill = skill
-        self.m, self.mx = load_mjx_model(xml, impl=impl, strong_arms=(skill == "recover"))
+        self.m, self.mx = load_mjx_model(xml, impl=impl, strong_arms=(skill == "recover" or only == "meia-lua-de-compasso"))
         self.tables = build_ref_tables(self.m, variant)
         self.control_dt = float(self.m.opt.timestep * FRAME_SKIP)
         self.max_steps = int(max_seconds / self.control_dt)

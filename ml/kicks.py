@@ -119,8 +119,17 @@ def balance_path(start: np.ndarray, end: np.ndarray, zmp: np.ndarray, height: fl
     return np.linalg.solve(system, rhs)
 
 
+FINGERS = [m.site(f"fingers_{s}").id for s in "lr"]
+
+
 def plant(
-    qpos: np.ndarray, kick: str, duration: float, leaves: float, lands: float, step: tuple[float, float] | None = None
+    qpos: np.ndarray,
+    kick: str,
+    duration: float,
+    leaves: float,
+    lands: float,
+    step: tuple[float, float] | None = None,
+    hands_down: bool = False,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Place the kick on the triangle, its foot leaving the back corner at `leaves` s and back on it at `lands`;
     with `step` (s, s), the foot lands where the pose puts it and steps from there to the corner between those
@@ -144,7 +153,7 @@ def plant(
     # How far the foot has stepped from where it landed to its corner (0 before the step, 1 after).
     stepped = [smoothstep((k / fps - step[0]) / (step[1] - step[0])) if step and k / fps >= lands else None for k in range(len(qpos))]
     lifted = np.array([w < 0.99 if u is None else 0 < u < 1 for w, u in zip(weights_in_time, stepped)])
-    posed, planted = [], []
+    posed, planted, hand_w, hand_xz = [], [], [], []
     for q, w in zip(qpos, weights_in_time):
         d.qpos[:] = q
         mujoco.mj_kinematics(m, d)
@@ -154,9 +163,20 @@ def plant(
         foot = on_ball(on_floor(corners[support], posed[-1][support]), lift)
         # Turning on the ball, the toe stays where it started and the heel swings around it.
         planted.append(foot + ((planted[0][1] if planted else foot[1]) - foot[1]) * [1, 0, 1])
+        if hands_down:
+            shift = (planted[-1] - posed[-1][support]).mean(axis=0)
+            hands = np.array([d.site_xpos[f] + shift for f in FINGERS])
+            hand_w.append(smoothstep((0.45 - hands[:, 1].min()) / 0.35) * (1 - w))
+            hand_xz.append(hands.mean(axis=0)[[0, 2]])
+        else:
+            hand_w.append(0.0)
+            hand_xz.append(np.zeros(2))
     middle = np.array([p.mean(axis=0)[[0, 2]] for p in planted])
     raised = np.array([min(p[0][1] / PIVOT_HEEL, 1.0) for p in planted])[:, None]
     weight_on = middle + (np.array([p[1][[0, 2]] for p in planted]) - middle) * BALL * raised
+    if hands_down:
+        hw = np.array(hand_w)[:, None]
+        weight_on = weight_on * (1 - 0.45 * hw) + np.array(hand_xz) * (0.45 * hw)
     # Where the pose carries the kicking foot, kept beside the support foot as posed.
     carried = [posed[k][kick] + (planted[k] - posed[k][support]).mean(axis=0) * [1, 0, 1] for k in range(len(qpos))]
     at_landing = min(int(round(lands * fps)), len(qpos) - 1)
@@ -197,8 +217,11 @@ def plant(
         def residuals(v: np.ndarray) -> np.ndarray:
             set_pose(q, v)
             r = [weights[s] * (d.site_xpos[SOLE[s]] - targets[s]).ravel() for s in "lr"]
-            # The kicking foot never goes through the floor, nor through the standing leg or spine.
+            # The kicking foot and hands never go through the floor, nor the leg through the standing leg or spine.
             r.append(10.0 * np.minimum(d.site_xpos[SOLE[kick]][:, 1], 0))
+            r.append(10.0 * np.minimum([d.site_xpos[f][1] - 0.005 for f in FINGERS], 0))
+            if hand_w[k] > 0.01:
+                r.append(8.0 * hand_w[k] * np.array([d.site_xpos[f][1] - 0.008 for f in FINGERS]))
             r.append(legs_apart())
             # The weight rides a path the feet can hold: over the support foot while on one leg.
             r.append(15.0 * (d.subtree_com[1][[0, 2]] - com_path[k]))
@@ -237,8 +260,9 @@ def main() -> None:
                 keyframed = np.array([to_model(f) for f in raw_frames])
                 full_turn = any(abs(f["root.yaw"]) > 180.0 for f in raw_frames)
                 length = clip["duration"]
+            kick_joints = [m.joint(n).qposadr[0] for n in NAMES if f"_{side}" in n and n.startswith(("hip_", "knee_", "ankle_"))]
             for level, amplitude in enumerate(AMPLITUDES):
-                eff_amp = min(amplitude, 0.65) if name == "meia-lua-de-compasso" else amplitude
+                eff_amp = amplitude
                 qpos = keyframed.copy()
                 for k, q in enumerate(qpos):
                     t = k / clips["fps"]
@@ -246,16 +270,20 @@ def main() -> None:
                         edge = smoothstep((t - air[0]) * SLOW / RELEASE)
                     else:
                         edge = smoothstep(min(t, length - t) / FROM_GINGA)
-                    s = edge * eff_amp
                     if full_turn:
-                        # A 360° turn (meia-lua-de-compasso) must complete its circle at every curriculum size
-                        # instead of flipping across ±180° when nlerp scales toward 0°.
+                        # A hands-on-floor 360° turn keeps its full fold and hand plant at every curriculum size
+                        # so the tripod supports the spin, scaling only the kicking leg's sweep height.
                         f = raw_frames[k]
-                        q_turn = root_quat(*np.radians([f["root.yaw"], f["root.pitch"] * eff_amp, f["root.roll"] * eff_amp]))
+                        q_turn = root_quat(*np.radians([f["root.yaw"], f["root.pitch"], f["root.roll"]]))
                         quat = nlerp(base[3:7], q_turn, edge)
+                        scaled = base + (q - base) * edge
+                        for adr in kick_joints:
+                            scaled[adr] = base[adr] + (q[adr] - base[adr]) * (edge * eff_amp)
+                        q[:] = scaled
                     else:
+                        s = edge * eff_amp
                         quat = nlerp(base[3:7], q[3:7], s)
-                    q[:] = base + (q - base) * s
+                        q[:] = base + (q - base) * s
                     q[3:7] = quat
                 for k in range(1, len(qpos)):
                     if np.dot(qpos[k - 1, 3:7], qpos[k, 3:7]) < 0:
@@ -275,7 +303,7 @@ def main() -> None:
                     at = lambda frame: (len(hold) + frame) * SLOW / clips["fps"]
                     leaves, lands = (at(t * clips["fps"]) for t in air)
                     step = at(clip_end), at(clip_end + steps)
-                qpos, feet, mask = plant(qpos, side, duration, leaves, lands, step)
+                qpos, feet, mask = plant(qpos, side, duration, leaves, lands, step, hands_down=full_turn)
                 qpos = fix_arms(qpos, periodic=False)
                 out[f"{name}_{side}_{level}_qpos"] = qpos
                 out[f"{name}_{side}_{level}_feet"] = feet
