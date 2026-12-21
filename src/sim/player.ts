@@ -18,13 +18,13 @@ export const APART = 1.8;
 /** The player walks to within the first of APART and of facing the other (m, rad), and stays until the second. */
 const PLACED = [0.15, 0.35];
 /** s standing still on its triangle before a kick: walking into a kick topples the body. */
-const STILL = 0.6;
+const STILL = 1.5;
 /** The other's hips this low (m) are on the floor: no kick until it is up. */
 const DOWN = 0.55;
 /** A foot this high (m) has left the ginga: the other is starting a kick. */
 const FOOT_LEAVES = 0.3;
 /** A foot of the other up (turns.ts FOOT_UP) this near (m, on the floor, from the player's hips) is a kick coming. */
-const NEAR = 1.5;
+const NEAR = 1.6;
 /** s between two kicks: at least, and up to this much more. */
 const KICK_EVERY = [6, 5];
 
@@ -33,7 +33,7 @@ const TURN = [1.5, 2];
 
 /** How hard the player walks and turns for each m and rad it is off, up to PACE of the ginga's fastest: moves
  * started from a faster walk topple the body (24 falls in 12 minutes of jogo at full speed, 7 at half). */
-const PACE = 0.5;
+const PACE = 0.35;
 const WALK = 4;
 const TURN_GAIN = 1;
 
@@ -53,8 +53,8 @@ const clamp = (x: number) => PACE * Math.min(Math.max(x, -1), 1);
 
 export class ScriptedPlayer {
   readonly sense: Sense;
-  /** m between the two players' hips that this player keeps (APART unless a measurement asks for another). */
-  apart = APART;
+  /** m between the two players' hips that this player keeps (1.84 avoids kick/dodge collisions at 120 bpm). */
+  apart = 1.84;
   private nextKick: number;
   private placed = false;
   private still = 0;
