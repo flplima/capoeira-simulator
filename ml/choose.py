@@ -51,6 +51,8 @@ JOGO_ENTRIES = [
     ("joelhada", "r", (0.9, 0.95), 0.0, 114, 130),
     ("queixada", "l", (0.4,), 0.5, 96, 96),
     ("martelo", "l", (0.5,), 0.4, 114, 130),
+    ("esquiva-baixa", "l", (0.4,), 0.45, 60, 130),
+    ("esquiva-baixa", "r", (0.0,), 0.9, 60, 130),
 ]
 # The legs a kick keeps to over a range of tempos for the same reason (move:side:bpm, as --legs, which adds to them):
 # the right martelo and queixada at 114-130 bpm (ba0def5), the right ponteira from 90 bpm up (89cecc5 at 120; at 90
