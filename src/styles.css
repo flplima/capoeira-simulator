@@ -333,22 +333,21 @@ select {
   color: var(--text);
   background: rgba(255, 255, 255, 0.16);
 }
-/* What the body can be asked to do, in one row; long names wrap inside their button. */
+/* What the body can be asked to do: one row on wide screens, wrapping cleanly before labels collide. */
 .moves {
-  display: flex;
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
   gap: 8px;
   width: 100%;
 }
 .moves button {
   height: auto;
   min-height: 32px;
-  flex: 1 1 0;
   min-width: 0;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 1.2;
-  padding: 4px 8px;
+  padding: 4px 5px;
   color: var(--text);
   border-color: rgba(224, 168, 46, 0.55);
 }
@@ -383,6 +382,7 @@ select {
 }
 .select.toque select {
   font-size: 12px;
+  padding: 0 10px;
 }
 .segmented.tempo output {
   display: flex;
@@ -416,8 +416,17 @@ kbd {
 /* Phones and small tablets: the stage on top, the dock below; the info panel opens over the dock. */
 @media (max-width: 900px), (max-height: 520px) {
   .brand {
-    top: 62px;
-    right: 12px;
+    top: 58px;
+    left: 14px;
+    right: 14px;
+    row-gap: 2px;
+  }
+  .brand .muted {
+    flex-basis: 100%;
+    font-size: 12px;
+  }
+  .brand .brand-sep {
+    display: none;
   }
   .app {
     grid-template-columns: minmax(0, 1fr);
@@ -429,6 +438,14 @@ kbd {
   .dock {
     max-height: none;
     padding-top: 8px;
+  }
+  .moves {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .moves button {
+    font-size: 12px;
+    padding: 6px;
   }
   .info {
     grid-area: dock;

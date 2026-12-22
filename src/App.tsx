@@ -100,6 +100,14 @@ function Shell() {
   const error = useSyncExternalStore(playback.subscribe, () => playback.error);
   // The info panel starts open beside the stage on a laptop, closed on a phone where it covers the controls.
   const [infoOpen, setInfoOpen] = useState(() => !window.matchMedia(COMPACT_LAYOUT).matches);
+  useEffect(() => {
+    const media = window.matchMedia(COMPACT_LAYOUT);
+    const onChange = (e: MediaQueryListEvent) => {
+      if (e.matches) setInfoOpen(false);
+    };
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
   const lang = useLang();
   const jogo = CapoeiraContext.useSelector((s) => s.context.jogo);
   useKeyboard(playback);
@@ -114,7 +122,13 @@ function Shell() {
         <Stage playback={playback} />
         <header className="brand">
           <span className="mark" aria-hidden />
-          Capoeira <span className="muted">· {t("brandSubtitle")}</span>
+          Capoeira{" "}
+          <span className="muted">
+            <span className="brand-sep" aria-hidden>
+              ·{" "}
+            </span>
+            {t("brandSubtitle")}
+          </span>
         </header>
         <div className="stage-actions">
           <LanguageSwitch />
