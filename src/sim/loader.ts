@@ -1,6 +1,28 @@
 import type { MainModule } from "@mujoco/mujoco";
+import type { PlayerNet } from "./learned";
 import { LiveGinga } from "./simulation";
+import type { Tell } from "./tell";
 import type { LiveFiles, Simulation } from "./types";
+
+/** The trained players the URL can ask for (?players=), and the file each is in. */
+const PLAYERS: Record<string, string> = { learned: "player.json", early: "player-early.json" };
+
+async function fetchJson<T>(url: string): Promise<T> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return r.json() as Promise<T>;
+}
+
+/** Load the optional trained player network (?players=learned|early) or the scripted wind-up tell. */
+export async function loadJogoConfig(dir: string, search: string): Promise<{ net?: PlayerNet; tell?: Tell }> {
+  const file = PLAYERS[new URLSearchParams(search).get("players") ?? ""];
+  try {
+    if (file) return { net: await fetchJson<PlayerNet>(`${dir}${file}`) };
+    return { tell: await fetchJson<Tell>(`${dir}tell.json`) };
+  } catch {
+    return {};
+  }
+}
 
 export async function fetchLiveFiles(dir: string): Promise<LiveFiles> {
   const get = (name: string) =>

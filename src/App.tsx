@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { EventFromLogic } from "xstate";
 import { CapoeiraContext } from "./context";
 import type { capoeiraMachine } from "./machine";
@@ -25,11 +25,20 @@ const KEYS: Record<string, EventFromLogic<typeof capoeiraMachine>> = {
   "+": { type: "FASTER" },
 };
 
-function useKeyboard(playback: Playback) {
+function isEditableOrControl(target: EventTarget | null) {
+  return target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName);
+}
+
+function useKeyboard(playback: Playback, onEscape: () => void) {
   const actor = CapoeiraContext.useActorRef();
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "Escape") {
+        onEscape();
+        return;
+      }
+      if (isEditableOrControl(e.target)) return;
       const lower = e.key.toLowerCase();
       const event = KEYS[e.key.length === 1 ? lower : e.key];
       // In a jogo the two players choose their own moves and steps: only the app's keys act.
@@ -92,11 +101,12 @@ function useKeyboard(playback: Playback) {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [actor, playback]);
+  }, [actor, playback, onEscape]);
 }
 
 function Shell() {
   const [playback] = useState(() => new Playback());
+  const sim = useSyncExternalStore(playback.subscribe, () => playback.sim);
   const error = useSyncExternalStore(playback.subscribe, () => playback.error);
   // The info panel starts open beside the stage on a laptop, closed on a phone where it covers the controls.
   const [infoOpen, setInfoOpen] = useState(() => !window.matchMedia(COMPACT_LAYOUT).matches);
@@ -110,7 +120,8 @@ function Shell() {
   }, []);
   const lang = useLang();
   const jogo = CapoeiraContext.useSelector((s) => s.context.jogo);
-  useKeyboard(playback);
+  const closeInfo = useCallback(() => setInfoOpen(false), []);
+  useKeyboard(playback, closeInfo);
   useBerimbau();
   useEffect(() => {
     document.title = t("title");
@@ -136,8 +147,13 @@ function Shell() {
             {t(infoOpen ? "infoClose" : "infoOpen")}
           </button>
         </div>
+        {!sim && !error && (
+          <div className="notice" role="status" aria-live="polite">
+            {t("physicsLoading")}
+          </div>
+        )}
         {error && (
-          <div className="notice error">
+          <div className="notice error" role="alert">
             <p>{t("physicsFailed")}</p>
             <pre>{error}</pre>
           </div>

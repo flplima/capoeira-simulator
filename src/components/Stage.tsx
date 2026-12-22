@@ -6,9 +6,7 @@ import type { OrbitControls as OrbitControlsImpl } from "three/examples/jsm/cont
 import { CapoeiraContext } from "../context";
 import type { Playback } from "../playback";
 import { Jogo } from "../sim/jogo";
-import type { PlayerNet } from "../sim/learned";
-import type { Tell } from "../sim/tell";
-import { loadLive } from "../sim/loader";
+import { loadJogoConfig, loadLive } from "../sim/loader";
 import { LiveGinga } from "../sim/simulation";
 import { berimbau } from "../music/berimbau";
 import { buildRig, type Rig } from "../rig/rig";
@@ -26,9 +24,6 @@ const SIMULATION = `${import.meta.env.BASE_URL}data/sim/ginga/`;
 const PARTNER_PAINT = { corda: "#3f7fd0" };
 
 /** Loads the live simulation and drives the rig from it every frame, in step with the machine. */
-/** The trained players the URL can ask for (?players=), and the file each is in. */
-const PLAYERS: Record<string, string> = { learned: "player.json", early: "player-early.json" };
-
 function Capoeirista({ playback, rig, partnerRig, markers }: { playback: Playback; rig: Rig; partnerRig: Rig; markers: Markers }) {
   const actor = CapoeiraContext.useActorRef();
   const speed = CapoeiraContext.useSelector((s) => s.context.speed);
@@ -75,24 +70,11 @@ function Capoeirista({ playback, rig, partnerRig, markers }: { playback: Playbac
     // (tell.json): a kick of their own waits while the other's is coming.
     let jogo: Jogo | null = null;
     let cancelled = false;
-    const start = (net?: PlayerNet, tell?: Tell) => {
+    loadJogoConfig(SIMULATION, location.search).then(({ net, tell }) => {
       if (cancelled) return;
       jogo = new Jogo([sim, partner], Math.random, net, tell);
       playback.jogo = jogo;
-    };
-    const readJson = (r: Response) => {
-      if (!r.ok) throw new Error(r.statusText);
-      return r.json();
-    };
-    const file = PLAYERS[new URLSearchParams(location.search).get("players") ?? ""];
-    if (file) {
-      fetch(`${SIMULATION}${file}`)
-        .then(readJson)
-        .then(start, () => start());
-    } else
-      fetch(`${SIMULATION}tell.json`)
-        .then(readJson)
-        .then((tell: Tell) => start(undefined, tell), () => start());
+    });
     return () => {
       cancelled = true;
       playback.jogo = null;

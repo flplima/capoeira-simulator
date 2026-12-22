@@ -7,6 +7,7 @@ export const en = {
   infoOpen: "About the move",
   infoCloseLabel: "Close the info panel",
   infoOpenLabel: "Open the info panel",
+  physicsLoading: "Loading physics…",
   physicsFailed: "Real-time physics did not load.",
   keySpace: "space",
   keyPlay: "play",

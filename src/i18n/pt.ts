@@ -8,6 +8,7 @@ export const pt: Dictionary = {
   infoOpen: "Sobre o golpe",
   infoCloseLabel: "Fechar o painel de informações",
   infoOpenLabel: "Abrir o painel de informações",
+  physicsLoading: "Carregando física…",
   physicsFailed: "A física em tempo real não carregou.",
   keySpace: "espaço",
   keyPlay: "tocar",
