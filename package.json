@@ -10,6 +10,7 @@
     "test": "vitest run",
     "prepare": "node bin/install-hooks.mjs",
     "check:policy": "node bin/check-repo-policy.mjs",
+    "check:browser": "node scripts/browser-smoke.mjs",
     "check:fast": "npm run check:policy && npx tsc -b && npm test && python3 -m compileall -q ml -x '\\.venv'"
   },
   "dependencies": {
@@ -31,6 +32,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.186.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "playwright-core": "^1.66.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.4",
     "vitest": "^5.0.4"
