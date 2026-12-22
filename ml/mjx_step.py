@@ -270,8 +270,12 @@ class MjxStep:
         drift = jnp.linalg.norm(jnp.stack([q[0] - q_ref[0], q[2] - q_ref[2]]))
 
         ref_head_y = ref_dx.xpos[self.head_body_id, 1]
+        is_braced = in_move & jnp.any(move_id == self.braced_move_ids)
+        is_dodge = in_move & (move_id >= self.num_kicks)
+        head_floor = jnp.where(is_braced, 0.35, LOW_HEAD)
+        head_below = jnp.where(is_braced | is_dodge, LOW_BELOW + 0.08, LOW_BELOW)
         low_normal = (q[1] < jnp.minimum(LOW_HIPS, q_ref[1] - LOW_BELOW)) | (
-            head_y < jnp.minimum(LOW_HEAD, ref_head_y - LOW_BELOW)
+            head_y < jnp.minimum(head_floor, ref_head_y - head_below)
         )
         low = (~is_rec_now) & low_normal
 

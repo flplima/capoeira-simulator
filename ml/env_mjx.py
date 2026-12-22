@@ -12,7 +12,7 @@ import jax.numpy as jnp
 from mujoco import mjx
 import numpy as np
 
-from env_consts import ALLOWED_CONTACT, EFFECTORS, EXTRA_MOVES, FRAME_SKIP, GROUND_SITES, KICK_MOVES, KNEE_CLEAR, MOVES, NEVER_CONTACT, SKILL_MOVES, practice_moves
+from env_consts import ALLOWED_CONTACT, BRACED_MOVES, EFFECTORS, EXTRA_MOVES, FRAME_SKIP, GROUND_SITES, KICK_MOVES, KNEE_CLEAR, MOVES, NEVER_CONTACT, SKILL_MOVES, practice_moves
 from mjx_model import load_mjx_model
 from mjx_reset import MjxReset
 from mjx_step import MjxStep
@@ -81,6 +81,7 @@ class MjxGingaEnv(MjxTarget, MjxReset, MjxStep):
         # Which moves this skill practices: 0..len(KICK_MOVES)-1 = kicks, len(KICK_MOVES)..len(MOVES)-1 = dodges
         self.num_kicks = len(KICK_MOVES)
         self.esquiva_move_id = int(MOVES.index("esquiva"))
+        self.braced_move_ids = jnp.asarray([MOVES.index(m) for m in BRACED_MOVES], jnp.int32)
         self.extra_move_ids = jnp.asarray([MOVES.index(m) for m in EXTRA_MOVES], jnp.int32)
         practice = practice_moves(SKILL_MOVES.get(skill, MOVES), focus, only)
         self.skill_moves = jnp.array([MOVES.index(move) for move in practice], jnp.int32)

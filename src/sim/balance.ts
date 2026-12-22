@@ -45,13 +45,14 @@ export function trouble(g: LiveGinga) {
 /** Hips or head too low for anything but a fall (GingaEnv.low), against the reference pose `ref`. */
 export function low(g: LiveGinga, ref: ArrayLike<number>) {
   const { hips, head, below } = g.files.policy.low ?? { hips: 0.4, head: 0.8, below: 0.3 };
-  const headBelow = g.move && g.files.policy.moveNetworks[g.move] === "esquiva" ? below + 0.08 : below;
+  const braced = g.move === "meia-lua-de-compasso";
+  const headBelow = braced || (g.move && g.files.policy.moveNetworks[g.move] === "esquiva") ? below + 0.08 : below;
   (g.groundData.qpos as Float64Array).set(ref);
   g.mujoco.mj_kinematics(g.model, g.groundData);
   const refHead = (g.groundData.xpos as Float64Array)[3 * g.headId + 1];
   const q = g.data.qpos as Float64Array;
   const ownHead = (g.data.xpos as Float64Array)[3 * g.headId + 1];
-  return q[1] < Math.min(hips, ref[1] - below) || ownHead < Math.min(head, refHead - headBelow);
+  return q[1] < Math.min(hips, ref[1] - below) || ownHead < Math.min(braced ? 0.35 : head, refHead - headBelow);
 }
 
 /**

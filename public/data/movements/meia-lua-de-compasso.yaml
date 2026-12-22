@@ -44,67 +44,82 @@ keyframes:
   - t: 0
     pose: base_r
     label: base da ginga
-  - t: 0.42
-    label: gira sobre o pé da frente, tronco inclina
-    root: { yaw: 95, pitch: 42, roll: 6 }
-    torso: { flex: 24, side: 4, twist: 15 }
-    head: { flex: -28, twist: 18 }
-    hip_l: { flex: 68, abd: 10, rot: -15 }
-    knee_l: 50
-    ankle_l: -12
-    hip_r: { flex: 26, abd: 20, rot: 0 }
-    knee_r: 32
+  - t: 0.45
+    label: gira sobre o pé da frente agachando antes de descer as mãos
+    root: { yaw: 125, pitch: 44, roll: 5 }
+    torso: { flex: 28, side: 3, twist: 14 }
+    head: { flex: -28, twist: 12 }
+    hip_l: { flex: 76, abd: 10, rot: -18 }
+    knee_l: 58
+    ankle_l: -16
+    hip_r: { flex: 20, abd: 20, rot: 0 }
+    knee_r: 30
     ankle_r: -5
-    shoulder_l: { flex: 84, abd: 14, rot: 0 }
-    elbow_l: 16
-    shoulder_r: { flex: 84, abd: 14, rot: 0 }
-    elbow_r: 16
-  - t: 0.78
-    label: mãos no chão, olha por baixo do braço, perna sobe
-    root: { yaw: 165, pitch: 86, roll: 4 }
-    torso: { flex: 52, side: 2, twist: 10 }
-    head: { flex: -50, twist: 12 }
-    hip_l: { flex: 118, abd: 12, rot: -10 }
-    knee_l: 68
+    shoulder_l: { flex: 56, abd: 18, rot: 0 }
+    elbow_l: 40
+    shoulder_r: { flex: 56, abd: 18, rot: 0 }
+    elbow_r: 40
+  - t: 0.8
+    label: mãos plantam no chão, olha por baixo do braço, perna sobe
+    root: { yaw: 178, pitch: 84, roll: 4 }
+    torso: { flex: 50, side: 2, twist: 0 }
+    head: { flex: -48, twist: 0 }
+    hip_l: { flex: 116, abd: 12, rot: -8 }
+    knee_l: 66
     ankle_l: -20
-    hip_r: { flex: -22, abd: 48, rot: 0 }
-    knee_r: 6
+    hip_r: { flex: -18, abd: 46, rot: -6 }
+    knee_r: 8
     ankle_r: -15
     shoulder_l: { flex: 86, abd: 14, rot: 0 }
-    elbow_l: 6
+    elbow_l: 8
     shoulder_r: { flex: 82, abd: 16, rot: 0 }
-    elbow_r: 6
-  - t: 1.12
-    label: calcanhar varre na altura da cabeça
-    root: { yaw: 215, pitch: 84, roll: 5 }
+    elbow_r: 8
+  - t: 1.15
+    label: calcanhar varre largo na altura da cabeça sobre o tripé
+    root: { yaw: 180, pitch: 84, roll: 5 }
     torso: { flex: 50, side: 3, twist: 0 }
     head: { flex: -48, side: 0, twist: 0 }
     hip_l: { flex: 116, abd: 14, rot: 0 }
     knee_l: 66
     ankle_l: -20
-    hip_r: { flex: -36, abd: 62, rot: -10 }
+    hip_r: { flex: -36, abd: 70, rot: -14 }
     knee_r: 5
     ankle_r: -20
     shoulder_l: { flex: 86, abd: 16, rot: 0 }
-    elbow_l: 6
+    elbow_l: 8
+    shoulder_r: { flex: 82, abd: 16, rot: 0 }
+    elbow_r: 8
+  - t: 1.45
+    label: perna completa a varredura com as mãos firmes no chão
+    root: { yaw: 184, pitch: 82, roll: 5 }
+    torso: { flex: 48, side: 3, twist: 0 }
+    head: { flex: -46, side: 0, twist: 0 }
+    hip_l: { flex: 114, abd: 14, rot: 6 }
+    knee_l: 64
+    ankle_l: -18
+    hip_r: { flex: 16, abd: 54, rot: 12 }
+    knee_r: 12
+    ankle_r: -10
+    shoulder_l: { flex: 84, abd: 16, rot: 0 }
+    elbow_l: 10
     shoulder_r: { flex: 80, abd: 18, rot: 0 }
-    elbow_r: 6
-  - t: 1.5
-    label: mãos sobem, perna desce varrendo
-    root: { yaw: 285, pitch: 42, roll: 8 }
-    torso: { flex: 22, side: 4, twist: -10 }
-    head: { flex: -26, side: 0, twist: -12 }
-    hip_l: { flex: 62, abd: 12, rot: 8 }
-    knee_l: 46
-    ankle_l: -12
-    hip_r: { flex: 18, abd: 42, rot: 0 }
-    knee_r: 24
+    elbow_r: 10
+  - t: 1.8
+    label: empurra o chão, mãos sobem e termina o giro de pé
+    root: { yaw: 245, pitch: 44, roll: 5 }
+    torso: { flex: 28, side: 3, twist: -12 }
+    head: { flex: -28, side: 0, twist: -10 }
+    hip_l: { flex: 76, abd: 12, rot: 12 }
+    knee_l: 58
+    ankle_l: -16
+    hip_r: { flex: 26, abd: 26, rot: 0 }
+    knee_r: 26
     ankle_r: 0
-    shoulder_l: { flex: 64, abd: 20, rot: 0 }
-    elbow_l: 28
-    shoulder_r: { flex: 72, abd: 18, rot: 24 }
-    elbow_r: 48
-  - t: 1.9
+    shoulder_l: { flex: 56, abd: 20, rot: 0 }
+    elbow_l: 40
+    shoulder_r: { flex: 58, abd: 18, rot: 10 }
+    elbow_r: 42
+  - t: 2.25
     pose: base_r
     root: { yaw: 360 }
     label: volta à ginga

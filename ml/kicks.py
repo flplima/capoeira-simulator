@@ -24,6 +24,7 @@ import sys
 
 import mujoco
 import numpy as np
+from scipy.ndimage import gaussian_filter1d
 from scipy.optimize import least_squares
 
 from env_math import nlerp, smoothstep
@@ -166,7 +167,7 @@ def plant(
         if hands_down:
             shift = (planted[-1] - posed[-1][support]).mean(axis=0)
             hands = np.array([d.site_xpos[f] + shift for f in FINGERS])
-            hand_w.append(smoothstep((0.45 - hands[:, 1].min()) / 0.35) * (1 - w))
+            hand_w.append(smoothstep((0.30 - hands[:, 1].min()) / 0.20) * (1 - w))
             hand_xz.append(hands.mean(axis=0)[[0, 2]])
         else:
             hand_w.append(0.0)
@@ -175,8 +176,9 @@ def plant(
     raised = np.array([min(p[0][1] / PIVOT_HEEL, 1.0) for p in planted])[:, None]
     weight_on = middle + (np.array([p[1][[0, 2]] for p in planted]) - middle) * BALL * raised
     if hands_down:
+        hand_w = list(gaussian_filter1d(np.array(hand_w), 2.5, mode="nearest"))
         hw = np.array(hand_w)[:, None]
-        weight_on = weight_on * (1 - 0.45 * hw) + np.array(hand_xz) * (0.45 * hw)
+        weight_on = weight_on * (1 - 0.40 * hw) + np.array(hand_xz) * (0.40 * hw)
     # Where the pose carries the kicking foot, kept beside the support foot as posed.
     carried = [posed[k][kick] + (planted[k] - posed[k][support]).mean(axis=0) * [1, 0, 1] for k in range(len(qpos))]
     at_landing = min(int(round(lands * fps)), len(qpos) - 1)

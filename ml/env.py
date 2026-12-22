@@ -252,13 +252,13 @@ class GingaEnv(EpisodeReset, RewardTerms, gym.Env):
         return float(np.arctan2(np.sin(yaw) * up[0] + np.cos(yaw) * up[2], up[1]))
 
     def low(self, ref: mujoco.MjData) -> bool:
-        """Hips or head too low: under LOW_HIPS / LOW_HEAD, or — where the reference itself goes low, as in
-        an esquiva — LOW_BELOW further down than the reference's (ref: the reference pose's kinematics)."""
+        """Hips or head too low relative to the floor or the reference pose."""
         head = self.m.body("head").id
-        head_below = LOW_BELOW + 0.08 if self.choreo.move in DODGES else LOW_BELOW
+        braced = self.choreo.move in BRACED_MOVES
+        head_below = LOW_BELOW + 0.08 if braced or self.choreo.move in DODGES else LOW_BELOW
         return bool(
             self.d.qpos[1] < min(LOW_HIPS, ref.qpos[1] - LOW_BELOW)
-            or self.d.xpos[head][1] < min(LOW_HEAD, ref.xpos[head][1] - head_below)
+            or self.d.xpos[head][1] < min(0.35 if braced else LOW_HEAD, ref.xpos[head][1] - head_below)
         )
 
     def trouble(self) -> bool:
