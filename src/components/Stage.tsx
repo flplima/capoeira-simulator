@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Grid, OrbitControls } from "@react-three/drei";
 import { Vector3, type PerspectiveCamera } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three/examples/jsm/controls/OrbitControls.js";
+import { CAMERA_OFFSETS } from "../camera";
 import { CapoeiraContext } from "../context";
 import type { Playback } from "../playback";
 import { Jogo } from "../sim/jogo";
@@ -108,12 +109,30 @@ function Capoeirista({ playback, rig, partnerRig, markers }: { playback: Playbac
   );
 }
 
-/** Keeps the orbit target on the capoeirista (between the two, in a jogo) as moves carry them around the roda. */
+/** Keeps the orbit target on the capoeirista (between the two, in a jogo) and glides to requested camera presets. */
 function Follow({ rigs }: { rigs: Rig[] }) {
   const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
+  const cameraView = CapoeiraContext.useSelector((s) => s.context.camera);
+  const cameraNonce = CapoeiraContext.useSelector((s) => s.context.cameraNonce);
+  const transition = useRef<readonly [number, number, number] | null>(null);
   const hips = useMemo(() => new Vector3(), []);
   const one = useMemo(() => new Vector3(), []);
   const delta = useMemo(() => new Vector3(), []);
+  const goal = useMemo(() => new Vector3(), []);
+
+  useEffect(() => {
+    if (cameraNonce > 0) transition.current = CAMERA_OFFSETS[cameraView];
+  }, [cameraView, cameraNonce]);
+
+  useEffect(() => {
+    if (!controls) return;
+    const cancel = () => {
+      transition.current = null;
+    };
+    controls.addEventListener("start", cancel);
+    return () => controls.removeEventListener("start", cancel);
+  }, [controls]);
+
   useFrame(({ camera }, dt) => {
     if (!controls) return;
     hips.set(0, 0, 0);
@@ -122,6 +141,15 @@ function Follow({ rigs }: { rigs: Rig[] }) {
     delta.copy(hips).sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 3));
     controls.target.add(delta);
     camera.position.add(delta);
+    if (transition.current) {
+      const [ox, oy, oz] = transition.current;
+      goal.set(controls.target.x + ox, controls.target.y + oy, controls.target.z + oz);
+      camera.position.lerp(goal, 1 - Math.exp(-dt * 8));
+      if (camera.position.distanceTo(goal) < 0.01) {
+        camera.position.copy(goal);
+        transition.current = null;
+      }
+    }
     controls.update();
   });
   return null;

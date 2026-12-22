@@ -4,6 +4,12 @@ import type { LiveGinga } from "./sim/simulation";
 /** What the live simulation is doing, for the UI: loading, failed to load, gingando, waiting to kick, kicking, down. */
 export type LiveMode = "loading" | "failed" | "ginga" | "waiting" | "kick" | "down";
 
+/** Active move, maneuver, or duck identifier for a body, or "" while in the ginga. */
+function activeId(live: LiveGinga | null): string {
+  if (!live) return "";
+  return live.move ?? live.maneuver?.type ?? (live.duck ? "duck" : "");
+}
+
 /** The live simulation the stage runs, once its engine and networks have loaded. */
 export class Playback {
   private live: LiveGinga | null = null;
@@ -11,6 +17,7 @@ export class Playback {
   private game: Jogo | null = null;
   private listeners = new Set<() => void>();
   private unsubscribe: (() => void) | null = null;
+  private unsubscribePartner: (() => void) | null = null;
 
   get sim() {
     return this.live;
@@ -29,7 +36,9 @@ export class Playback {
   }
 
   set jogo(jogo: Jogo | null) {
+    this.unsubscribePartner?.();
     this.game = jogo;
+    this.unsubscribePartner = jogo ? jogo.players[1].subscribe(() => this.emit()) : null;
     this.emit();
   }
 
@@ -45,6 +54,11 @@ export class Playback {
 
   get liveMode(): LiveMode {
     return this.live ? this.live.mode : this.failure ? "failed" : "loading";
+  }
+
+  /** Primitive key of both players' current move/dodge (`"<p0>|<p1>"`), stable for useSyncExternalStore. */
+  get activity(): string {
+    return `${activeId(this.live)}|${activeId(this.game?.players[1] ?? null)}`;
   }
 
   /** For useSyncExternalStore: called when the simulation starts, stops, or changes mode. */

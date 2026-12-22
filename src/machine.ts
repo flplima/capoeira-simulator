@@ -1,4 +1,5 @@
 import { assign, emit, fromPromise, setup } from "xstate";
+import { nextCameraView, type CameraView } from "./camera";
 import { fetchText } from "./data/load";
 import { loadTexts, type MovementText } from "./data/text";
 import { OFFERED, type Offered } from "./offered";
@@ -26,6 +27,9 @@ interface Context {
   jogo: boolean;
   /** Which AI drives the two players in Jogo mode (synced with ?players=). */
   playerMode: PlayerMode;
+  /** Active camera preset on the 3D stage, and a counter that increments on each preset/reset request. */
+  camera: CameraView;
+  cameraNonce: number;
 }
 
 type Event =
@@ -39,7 +43,9 @@ type Event =
   | { type: "SET_BPM"; bpm: number }
   | { type: "TOGGLE_MUSIC" }
   | { type: "TOGGLE_JOGO" }
-  | { type: "SET_PLAYER_MODE"; mode: PlayerMode };
+  | { type: "SET_PLAYER_MODE"; mode: PlayerMode }
+  | { type: "SET_CAMERA"; view: CameraView }
+  | { type: "CYCLE_CAMERA" };
 
 /** Commands for the animation loop, which owns the simulation. */
 export type Emitted = { type: "step" };
@@ -70,6 +76,8 @@ export const capoeiraMachine = setup({
     music: false,
     jogo: true,
     playerMode: typeof location !== "undefined" ? resolvePlayerMode(location.search) : "early",
+    camera: "3/4",
+    cameraNonce: 0,
   },
   invoke: {
     src: "loadTexts",
@@ -91,6 +99,18 @@ export const capoeiraMachine = setup({
     TOGGLE_MUSIC: { actions: assign({ music: ({ context }) => !context.music }) },
     TOGGLE_JOGO: { actions: assign({ jogo: ({ context }) => !context.jogo }) },
     SET_PLAYER_MODE: { actions: assign({ playerMode: ({ event }) => event.mode }) },
+    SET_CAMERA: {
+      actions: assign({
+        camera: ({ event }) => event.view,
+        cameraNonce: ({ context }) => context.cameraNonce + 1,
+      }),
+    },
+    CYCLE_CAMERA: {
+      actions: assign({
+        camera: ({ context }) => nextCameraView(context.camera),
+        cameraNonce: ({ context }) => context.cameraNonce + 1,
+      }),
+    },
     // Stepping is for studying a single moment, so it pauses.
     STEP: { target: ".paused", actions: emit({ type: "step" } as const) },
   },

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { EventFromLogic } from "xstate";
+import { CAMERA_VIEWS } from "./camera";
 import { CapoeiraContext } from "./context";
-import type { capoeiraMachine } from "./machine";
+import type { Topic, capoeiraMachine } from "./machine";
 import { Playback } from "./playback";
 import { Stage } from "./components/Stage";
 import { Controls } from "./components/Controls";
 import { Info } from "./components/Info";
 import { LanguageSwitch } from "./components/LanguageSwitch";
-import { t, useLang } from "./i18n/lang";
+import { MoveCallout } from "./components/MoveCallout";
+import { dict, t, useLang } from "./i18n/lang";
 import { berimbau } from "./music/berimbau";
 import { useBerimbau } from "./music/useBerimbau";
 import { ask, OFFERED, offeredForKey } from "./offered";
@@ -20,6 +22,7 @@ const KEYS: Record<string, EventFromLogic<typeof capoeiraMachine>> = {
   ".": { type: "STEP" },
   m: { type: "TOGGLE_MUSIC" },
   j: { type: "TOGGLE_JOGO" },
+  c: { type: "CYCLE_CAMERA" },
   "-": { type: "SLOWER" },
   "=": { type: "FASTER" },
   "+": { type: "FASTER" },
@@ -119,8 +122,17 @@ function Shell() {
     return () => media.removeEventListener("change", onChange);
   }, []);
   const lang = useLang();
+  const actor = CapoeiraContext.useActorRef();
   const jogo = CapoeiraContext.useSelector((s) => s.context.jogo);
+  const cameraView = CapoeiraContext.useSelector((s) => s.context.camera);
   const closeInfo = useCallback(() => setInfoOpen(false), []);
+  const inspectTopic = useCallback(
+    (topic: Topic) => {
+      actor.send({ type: "SHOW", topic });
+      setInfoOpen(true);
+    },
+    [actor],
+  );
   useKeyboard(playback, closeInfo);
   useBerimbau();
   useEffect(() => {
@@ -147,6 +159,22 @@ function Shell() {
             {t(infoOpen ? "infoClose" : "infoOpen")}
           </button>
         </div>
+        <div className="stage-bottom">
+          <MoveCallout playback={playback} onInspect={inspectTopic} />
+          <div className="segmented camera-switch" role="group" aria-label={t("cameraGroup")}>
+            {CAMERA_VIEWS.map((view) => (
+              <button
+                key={view}
+                type="button"
+                aria-pressed={cameraView === view}
+                onClick={() => actor.send({ type: "SET_CAMERA", view })}
+                title={dict().cameraTitles[view]}
+              >
+                {dict().cameraLabels[view]}
+              </button>
+            ))}
+          </div>
+        </div>
         {!sim && !error && (
           <div className="notice" role="status" aria-live="polite">
             {t("physicsLoading")}
@@ -169,7 +197,7 @@ function Shell() {
               <kbd>1</kbd>–<kbd>{OFFERED.length}</kbd> {t("keyMoves")} · <kbd>WASD</kbd>/<kbd>Q</kbd><kbd>R</kbd> {t("keyWalk")} · <kbd>O</kbd> {t("keyOrbit")} ·{" "}
             </>
           )}
-          <kbd>M</kbd> {t("keyBerimbau")}
+          <kbd>C</kbd> {t("keyCamera")} · <kbd>M</kbd> {t("keyBerimbau")}
         </p>
       </div>
     </div>

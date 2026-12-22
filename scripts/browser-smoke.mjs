@@ -145,6 +145,15 @@ async function main() {
     await page.getByRole("button", { name: "Early AI" }).click();
     assert.equal(await page.evaluate(() => location.search), "");
 
+    // Verify camera angle switcher + C shortcut.
+    const camGroup = page.getByRole("group", { name: "Camera angle" });
+    await camGroup.getByRole("button", { name: "Side" }).click();
+    assert.equal(await camGroup.getByRole("button", { name: "Side" }).getAttribute("aria-pressed"), "true");
+    await page.keyboard.press("c");
+    assert.equal(await camGroup.getByRole("button", { name: "Top" }).getAttribute("aria-pressed"), "true");
+    await page.keyboard.press("c");
+    assert.equal(await camGroup.getByRole("button", { name: "3/4" }).getAttribute("aria-pressed"), "true");
+
     // Verify Escape closes the Info panel.
     await page.keyboard.press("Escape");
     assert.equal(await page.locator(".app.info-closed").count(), 1, "Escape should close the info panel");
@@ -183,9 +192,15 @@ async function main() {
     await mpage.getByRole("button", { name: "1 player" }).click();
     await mpage.locator(".moves button").first().waitFor({ state: "visible" });
     await assertCleanMoveButtons(mpage, "mobile-390x844", { minWidth: 85, minHeight: 44 });
+    const mobCamBox = await mpage.locator(".camera-switch").boundingBox();
+    const mobStageBox = await mpage.locator(".stage").boundingBox();
+    assert.ok(mobCamBox && mobStageBox && mobCamBox.x + mobCamBox.width <= mobStageBox.x + mobStageBox.width + 1, "camera switch overflows mobile stage");
 
     await mpage.setViewportSize({ width: 844, height: 390 });
     await assertCleanMoveButtons(mpage, "landscape-844x390", { minWidth: 80, minHeight: 44 });
+    const landCamBox = await mpage.locator(".camera-switch").boundingBox();
+    const landStageBox = await mpage.locator(".stage").boundingBox();
+    assert.ok(landCamBox && landStageBox && landCamBox.x >= landStageBox.x - 1 && landCamBox.y + landCamBox.height <= landStageBox.y + landStageBox.height + 1, "camera switch overflows landscape stage");
     logStep("mobile + landscape assertions passed");
     await mobile.close();
 
