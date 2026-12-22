@@ -12,6 +12,7 @@ interface ReferenceChoices {
   tempos: number[];
   bins: number;
   moves: Record<string, EntryChoice[][]>;
+  now?: Record<string, Record<Side, number>[][]>;
 }
 
 const VALID_ENTRIES: Record<"l" | "r", Set<number>> = {
@@ -23,7 +24,7 @@ describe("exported move choices", () => {
   const ref = JSON.parse(readFileSync(new URL("../public/data/sim/ginga/reference.json", import.meta.url), "utf8")) as {
     choices: ReferenceChoices;
   };
-  const { tempos, bins, moves } = ref.choices;
+  const { tempos, bins, moves, now } = ref.choices;
 
   it("keeps every scheduled entry on or before its base (no stale late entries)", () => {
     for (const [move, rows] of Object.entries(moves)) {
@@ -39,5 +40,15 @@ describe("exported move choices", () => {
         });
       });
     }
+  });
+
+  it("blocks the fragile left cocorinha immediate-dodge bins at 78 and 114 bpm", () => {
+    const cocorinha = now?.cocorinha;
+    expect(cocorinha).toBeDefined();
+    const row78 = tempos.indexOf(78);
+    const row114 = tempos.indexOf(114);
+    expect(cocorinha![row78][6].l).toBe(0);
+    expect(cocorinha![row114][7].l).toBe(0);
+    expect(cocorinha![row114][8].l).toBe(0);
   });
 });

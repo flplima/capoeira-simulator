@@ -135,7 +135,7 @@ describe("the jogo", () => {
   }, 180_000);
 
   it("dodges with a cocorinha away from the side the body is stepping to", async () => {
-    const [g] = (await jogo(120)).players;
+    const [g] = (await jogo(90)).players;
     const sides = (stepping: number) =>
       Array.from({ length: 32 }, (_, k) => {
         g.reset(k / 32);

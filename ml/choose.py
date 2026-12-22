@@ -60,6 +60,13 @@ JOGO_ENTRIES = [
 # and the left bencao at 96 bpm (0.45 fell in OOS seed=6054 and 0.50 fell 3/240 in OOS learned 90 bpm while right
 # bencao stood 180/180 across 0.90/0.95/0.00).
 JOGO_LEGS = ["martelo:l:110", "queixada:l:110", "ponteira:l:90", "meia-lua-de-frente:r:-96", "bencao:r:90-100"]
+# Immediate dodge bins (`now`) that stand alone in choose.py but topple in two-body jogos: (move, side, bpm, bins).
+# Left cocorinha at 78 bpm bin 6 (0.431-0.436) and 114 bpm bins 7-8 (0.490-0.505) caused all 5/5 falls in 720
+# early-AI jogos; dropping them took all 4 affected shards (240 jogos) from 5 -> 0 falls with 99.90% dodged.
+JOGO_NOW = [
+    ("cocorinha", "l", 78, (6,)),
+    ("cocorinha", "l", 114, (7, 8)),
+]
 ENTRY_FALLS = 0.05  # a leg and entry whose tries at any one tempo near a row's, from every request moment, fall more often than this is not used there
 
 
@@ -222,6 +229,10 @@ def main() -> None:
             # A start counts only where it also stands at both neighbouring moments: at the edge of a stretch that
             # stands, the tries passed by luck (the esquiva at 120 bpm fell 3 of 9 and 3 of 11 at two such moments).
             row = [{side: c[side] if row[b - 1][side] and row[(b + 1) % BINS][side] else 0.0 for side in "rl"} for b, c in enumerate(row)]
+            for name, side, target_bpm, blocked in JOGO_NOW:
+                if name == move and bpm == target_bpm:
+                    for b in blocked:
+                        row[b][side] = 0.0
             rows.append(row)
             for side in "rl":
                 print(f"{move:8s} {bpm:5.0f} bpm  at once to the {side}, by moment: {''.join(side if c[side] else '-' for c in row)}")
