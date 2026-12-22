@@ -50,16 +50,16 @@ JOGO_ENTRIES = [
     ("meia-lua-de-frente", "r", (0.95,), 0.9, 60, 114),
     ("joelhada", "r", (0.9, 0.95), 0.0, 114, 130),
     ("queixada", "l", (0.4,), 0.5, 96, 96),
-    ("bencao", "l", (0.45,), 0.5, 96, 96),
     ("martelo", "l", (0.5,), 0.4, 114, 130),
     ("esquiva-baixa", "l", (0.4,), 0.45, 60, 130),
     ("esquiva-baixa", "r", (0.0,), 0.9, 60, 130),
 ]
 # The legs a kick keeps to over a range of tempos for the same reason (move:side:bpm, as --legs, which adds to them):
 # the right martelo and queixada at 114-130 bpm (ba0def5), the right ponteira from 90 bpm up (89cecc5 at 120; at 90
-# it fell at 0.9 and 3 more times at 0.0 while the left stood 0/480) and the left meia-lua-de-frente at 72 (b68db26)
-# fell in jogos and not here.
-JOGO_LEGS = ["martelo:l:110", "queixada:l:110", "ponteira:l:90", "meia-lua-de-frente:r:-96"]
+# it fell at 0.9 and 3 more times at 0.0 while the left stood 0/480), the left meia-lua-de-frente at 72 (b68db26),
+# and the left bencao at 96 bpm (0.45 fell in OOS seed=6054 and 0.50 fell 3/240 in OOS learned 90 bpm while right
+# bencao stood 180/180 across 0.90/0.95/0.00).
+JOGO_LEGS = ["martelo:l:110", "queixada:l:110", "ponteira:l:90", "meia-lua-de-frente:r:-96", "bencao:r:90-100"]
 ENTRY_FALLS = 0.05  # a leg and entry whose tries at any one tempo near a row's, from every request moment, fall more often than this is not used there
 
 
