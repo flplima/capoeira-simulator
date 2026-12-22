@@ -29,7 +29,12 @@ export interface PlayerNet {
   tell?: Tell;
 }
 
+const HIPS = SENSED.indexOf("hips") * PER_POINT;
 const FEET = (["l", "r"] as Side[]).map((side) => SENSED.indexOf(`foot_${side}`) * PER_POINT);
+/** The other's hips this low (m) are on the floor: no dodge or kick until it is up. */
+const DOWN = 0.55;
+/** Closest distance (m) the learned player walks forward to (matches ScriptedPlayer.apart and jogo_env.KEEP[0]). */
+const CLOSE = 1.84;
 
 export class LearnedPlayer {
   readonly sense: Sense;
@@ -85,9 +90,10 @@ export class LearnedPlayer {
         this.kicks++;
         this.turns.kicked(me.time);
       }
-    } else if (!me.busy && this.since >= rules.rest) {
-      // Walking on the way back from a move topples the body.
-      const [forward, side, turn] = this.walk;
+    } else if (!me.busy && this.since >= rules.rest && me.network === "ginga") {
+      // Walking on the way back from a move (before handback to ginga) topples the body.
+      let [forward, side, turn] = this.walk;
+      if (s[HIPS + 6] && Math.hypot(s[HIPS], s[HIPS + 2]) < CLOSE) forward = Math.min(forward, 0);
       Object.assign(me.nav, { forward, side, turn });
     }
   }
@@ -108,7 +114,9 @@ export class LearnedPlayer {
     const top = Math.max(...x.slice(0, n));
     const odds = x.slice(0, n).map((v) => Math.exp(v - top));
     let draw = this.random() * odds.reduce((a, b) => a + b);
-    const coming = dodging ? null : this.told(s);
+    const hips = (me.data.qpos as Float64Array)[1];
+    const otherUp = !!s[HIPS + 6] && s[HIPS + 1] + hips > DOWN;
+    const coming = dodging || !otherUp ? null : this.told(s);
     const choice = coming ? `esquiva:${coming}` : (net.choices[odds.findIndex((p) => (draw -= p) < 0)] ?? net.choices[0]);
     let held = this.wind !== null || waiting;
     if (held && !this.isKick(choice)) {
@@ -123,8 +131,8 @@ export class LearnedPlayer {
     if (choice === "ginga" || this.since < rules.rest || held || me.busy) return;
     // A kick waits for the player's turn (turns.ts): the network chooses its kicks without one.
     if (this.isKick(choice)) {
-      if (this.turns.mine(me.time)) this.wind = { move: choice as Move, left: rules.still };
-    } else if ((choice !== "duck" && requestNow(me, this.moves.dodges, choice.slice(-1) as Side)) || duck(me)) this.dodges++;
+      if (otherUp && this.turns.mine(me.time)) this.wind = { move: choice as Move, left: rules.still };
+    } else if (otherUp && ((choice !== "duck" && requestNow(me, this.moves.dodges, choice.slice(-1) as Side)) || duck(me))) this.dodges++;
   }
 
   /** The leg a kick of the other is coming with, as the tell network reads it in what the player senses. */
