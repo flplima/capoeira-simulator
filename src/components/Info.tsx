@@ -30,16 +30,16 @@ export function Info() {
       <p className="summary">{movement.summary}</p>
       <h2>{t("howTo")}</h2>
       <ol>
-        {movement.steps.map((s, i) => (
-          <li key={i}>{s}</li>
+        {movement.steps.map((s) => (
+          <li key={s}>{s}</li>
         ))}
       </ol>
       {movement.tips.length > 0 && (
         <>
           <h2>{t("tips")}</h2>
           <ul>
-            {movement.tips.map((s, i) => (
-              <li key={i}>{s}</li>
+            {movement.tips.map((s) => (
+              <li key={s}>{s}</li>
             ))}
           </ul>
         </>

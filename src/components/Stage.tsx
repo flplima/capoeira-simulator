@@ -38,9 +38,11 @@ function Capoeirista({ playback, rig, partnerRig, markers }: { playback: Playbac
   const sim = useSyncExternalStore(playback.subscribe, () => playback.sim);
   const jogo = useSyncExternalStore(playback.subscribe, () => playback.jogo);
   const bpmRef = useRef(bpm);
-  bpmRef.current = bpm;
   const settings = useRef({ speed, playing });
-  settings.current = { speed, playing };
+  useEffect(() => {
+    bpmRef.current = bpm;
+    settings.current = { speed, playing };
+  }, [bpm, speed, playing]);
   useEffect(() => {
     // The engine (MuJoCo as WebAssembly) and the networks load once, when the page opens.
     let cancelled = false;
@@ -78,14 +80,18 @@ function Capoeirista({ playback, rig, partnerRig, markers }: { playback: Playbac
       jogo = new Jogo([sim, partner], Math.random, net, tell);
       playback.jogo = jogo;
     };
+    const readJson = (r: Response) => {
+      if (!r.ok) throw new Error(r.statusText);
+      return r.json();
+    };
     const file = PLAYERS[new URLSearchParams(location.search).get("players") ?? ""];
     if (file) {
       fetch(`${SIMULATION}${file}`)
-        .then((r) => r.json())
+        .then(readJson)
         .then(start, () => start());
     } else
       fetch(`${SIMULATION}tell.json`)
-        .then((r) => r.json())
+        .then(readJson)
         .then((tell: Tell) => start(undefined, tell), () => start());
     return () => {
       cancelled = true;

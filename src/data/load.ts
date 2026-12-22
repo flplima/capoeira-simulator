@@ -32,7 +32,8 @@ export async function loadLibrary(read: ReadText, only?: string[]): Promise<Libr
     read("poses.yaml").then((t) => parseFile(PoseLibrarySchema, t, "poses.yaml")),
   ]);
   const resolver = new PoseResolver(poses);
-  const ids = index.movements.filter((id) => !only || only.includes(id));
+  const wanted = only ? new Set(only) : null;
+  const ids = wanted ? index.movements.filter((id) => wanted.has(id)) : index.movements;
   const results = await Promise.allSettled(
     ids.map(async (id) => {
       const path = `movements/${id}.yaml`;

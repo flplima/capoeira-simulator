@@ -44,15 +44,20 @@ function Camera({ dir, width, center }: { dir: Vector3; width: number; center: V
   return null;
 }
 
-function Row({ name, poses }: { name: string; poses: Pose[] }) {
-  const dir = new Vector3(...VIEWS[name]).normalize();
-  // Lay the figures out across the screen: perpendicular to the view direction.
-  const across = new Vector3(0, 1, 0).cross(dir).normalize();
-  if (across.lengthSq() < 0.5) across.set(1, 0, 0);
+function Row({ name, poses, labels }: { name: string; poses: Pose[]; labels: string[] }) {
   const width = poses.length * SPACING;
-  const at = poses.map((_, i) => across.clone().multiplyScalar((i - (poses.length - 1) / 2) * SPACING));
-  const center = new Vector3(0, name === "top" ? 0 : 0.85, 0);
   const height = name === "top" ? 2.2 : 2.3;
+  const { dir, at, center } = useMemo(() => {
+    const viewDir = new Vector3(...VIEWS[name]).normalize();
+    // Lay the figures out across the screen: perpendicular to the view direction.
+    const across = new Vector3(0, 1, 0).cross(viewDir).normalize();
+    if (across.lengthSq() < 0.5) across.set(1, 0, 0);
+    return {
+      dir: viewDir,
+      at: poses.map((_, i) => across.clone().multiplyScalar((i - (poses.length - 1) / 2) * SPACING)),
+      center: new Vector3(0, name === "top" ? 0 : 0.85, 0),
+    };
+  }, [name, poses]);
   return (
     <div className="row">
       <div className="view">{(dict().sheetViews as Record<string, string>)[name] ?? name}</div>
@@ -63,7 +68,7 @@ function Row({ name, poses }: { name: string; poses: Pose[] }) {
           <directionalLight position={[3, 5, 4]} intensity={2} />
           <gridHelper args={[width + 4, Math.round(width + 4) * 2, "#c9c4b8", "#d9d5cc"]} />
           {poses.map((pose, i) => (
-            <Figure key={i} pose={pose} at={at[i]} />
+            <Figure key={labels[i]} pose={pose} at={at[i]} />
           ))}
           <Camera dir={dir} width={width} center={center} />
         </Canvas>
@@ -105,12 +110,12 @@ async function main() {
     <>
       <h1>{id}</h1>
       <div className="labels" style={{ gridTemplateColumns: `repeat(${poses.length}, 1fr)` }}>
-        {labels.map((l, i) => (
-          <div key={i}>{l}</div>
+        {labels.map((l) => (
+          <div key={l}>{l}</div>
         ))}
       </div>
       {views.map((v) => (
-        <Row key={v} name={v} poses={poses} />
+        <Row key={v} name={v} poses={poses} labels={labels} />
       ))}
     </>,
   );
