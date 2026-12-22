@@ -36,9 +36,9 @@ export const en = {
   aiGroup: "Jogo AI",
   aiLabels: { scripted: "Scripted", learned: "Trained", early: "Early AI" },
   aiTitles: {
-    scripted: "Rule-based players with wind-up tell",
+    scripted: "Rule-based players with wind-up tell (?players=scripted)",
     learned: "Self-play neural network players (?players=learned)",
-    early: "Trained players that read kick wind-ups early (?players=early)",
+    early: "Trained players that read kick wind-ups early (default)",
   },
   keyJogo: "one or two players",
   toque: "Toque",

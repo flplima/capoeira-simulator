@@ -4,8 +4,8 @@ import { LiveGinga } from "./simulation";
 import type { Tell } from "./tell";
 import type { LiveFiles, Simulation } from "./types";
 
-export type PlayerMode = "scripted" | "learned" | "early";
-export const PLAYER_MODES: readonly PlayerMode[] = ["scripted", "learned", "early"];
+export type PlayerMode = "early" | "learned" | "scripted";
+export const PLAYER_MODES: readonly PlayerMode[] = ["early", "learned", "scripted"];
 
 /** The trained players the URL can ask for (?players=), and the file each is in. */
 const PLAYERS: Record<Exclude<PlayerMode, "scripted">, string> = {
@@ -13,17 +13,17 @@ const PLAYERS: Record<Exclude<PlayerMode, "scripted">, string> = {
   early: "player-early.json",
 };
 
-/** Resolve the initial Jogo player mode from `?players=`. */
+/** Resolve the initial Jogo player mode from `?players=`, defaulting to early-reading trained AI. */
 export function resolvePlayerMode(search: string): PlayerMode {
   const value = new URLSearchParams(search).get("players");
-  return value === "learned" || value === "early" ? value : "scripted";
+  return value === "scripted" || value === "learned" || value === "early" ? value : "early";
 }
 
 /** Keep the URL's `?players=` query parameter in sync without adding history entries. */
 export function syncPlayerModeUrl(mode: PlayerMode) {
   if (typeof window === "undefined") return;
   const url = new URL(window.location.href);
-  if (mode === "scripted") url.searchParams.delete("players");
+  if (mode === "early") url.searchParams.delete("players");
   else url.searchParams.set("players", mode);
   window.history.replaceState(null, "", url.pathname + url.search + url.hash);
 }

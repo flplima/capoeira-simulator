@@ -137,12 +137,12 @@ async function main() {
     // Pause simulation after verifying live physics started so SwiftShader WebGL stays fast during UI assertions.
     await page.getByRole("button", { name: "Pause" }).click();
 
-    // Verify Jogo AI switcher syncs ?players=.
+    // Verify Jogo AI switcher syncs ?players= (Early AI is default).
     await page.getByRole("button", { name: "Trained" }).click();
     assert.equal(await page.evaluate(() => location.search), "?players=learned");
-    await page.getByRole("button", { name: "Early AI" }).click();
-    assert.equal(await page.evaluate(() => location.search), "?players=early");
     await page.getByRole("button", { name: "Scripted" }).click();
+    assert.equal(await page.evaluate(() => location.search), "?players=scripted");
+    await page.getByRole("button", { name: "Early AI" }).click();
     assert.equal(await page.evaluate(() => location.search), "");
 
     // Verify Escape closes the Info panel.

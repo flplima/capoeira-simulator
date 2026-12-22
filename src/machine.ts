@@ -69,7 +69,7 @@ export const capoeiraMachine = setup({
     bpm: DEFAULT_TOQUE.bpm,
     music: false,
     jogo: true,
-    playerMode: typeof location !== "undefined" ? resolvePlayerMode(location.search) : "scripted",
+    playerMode: typeof location !== "undefined" ? resolvePlayerMode(location.search) : "early",
   },
   invoke: {
     src: "loadTexts",

@@ -4,9 +4,10 @@ import { loadJogoConfig, resolvePlayerMode, syncPlayerModeUrl } from "../src/sim
 describe("Jogo player mode loader", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("resolves ?players= from the URL and defaults to scripted", () => {
-    expect(resolvePlayerMode("")).toBe("scripted");
-    expect(resolvePlayerMode("?players=unknown")).toBe("scripted");
+  it("resolves ?players= from the URL and defaults to early", () => {
+    expect(resolvePlayerMode("")).toBe("early");
+    expect(resolvePlayerMode("?players=unknown")).toBe("early");
+    expect(resolvePlayerMode("?players=scripted")).toBe("scripted");
     expect(resolvePlayerMode("?players=learned")).toBe("learned");
     expect(resolvePlayerMode("?lang=pt&players=early")).toBe("early");
   });
@@ -21,10 +22,10 @@ describe("Jogo player mode loader", () => {
     syncPlayerModeUrl("learned");
     expect(replaceState).toHaveBeenLastCalledWith(null, "", "/capoeira/?lang=pt&players=learned#top");
 
-    syncPlayerModeUrl("early");
-    expect(replaceState).toHaveBeenLastCalledWith(null, "", "/capoeira/?lang=pt&players=early#top");
-
     syncPlayerModeUrl("scripted");
+    expect(replaceState).toHaveBeenLastCalledWith(null, "", "/capoeira/?lang=pt&players=scripted#top");
+
+    syncPlayerModeUrl("early");
     expect(replaceState).toHaveBeenLastCalledWith(null, "", "/capoeira/?lang=pt#top");
   });
 

@@ -37,9 +37,9 @@ export const pt: Dictionary = {
   aiGroup: "IA do jogo",
   aiLabels: { scripted: "Regras", learned: "IA", early: "IA rápida" },
   aiTitles: {
-    scripted: "Jogadores por regras com leitura de preparação",
+    scripted: "Jogadores por regras com leitura de preparação (?players=scripted)",
     learned: "Jogadores treinados por autojogo (?players=learned)",
-    early: "IA treinada que lê o golpe antes de o pé subir (?players=early)",
+    early: "IA treinada que lê o golpe antes de o pé subir (padrão)",
   },
   keyJogo: "um ou dois jogadores",
   toque: "Toque",
