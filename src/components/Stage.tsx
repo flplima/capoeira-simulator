@@ -30,6 +30,7 @@ function Capoeirista({ playback, rig, partnerRig, markers }: { playback: Playbac
   const playing = CapoeiraContext.useSelector((s) => s.matches("playing"));
   const bpm = CapoeiraContext.useSelector((s) => s.context.bpm);
   const wantsJogo = CapoeiraContext.useSelector((s) => s.context.jogo);
+  const playerMode = CapoeiraContext.useSelector((s) => s.context.playerMode);
   const sim = useSyncExternalStore(playback.subscribe, () => playback.sim);
   const jogo = useSyncExternalStore(playback.subscribe, () => playback.jogo);
   const bpmRef = useRef(bpm);
@@ -70,7 +71,7 @@ function Capoeirista({ playback, rig, partnerRig, markers }: { playback: Playbac
     // (tell.json): a kick of their own waits while the other's is coming.
     let jogo: Jogo | null = null;
     let cancelled = false;
-    loadJogoConfig(SIMULATION, location.search).then(({ net, tell }) => {
+    loadJogoConfig(SIMULATION, playerMode).then(({ net, tell }) => {
       if (cancelled) return;
       jogo = new Jogo([sim, partner], Math.random, net, tell);
       playback.jogo = jogo;
@@ -81,7 +82,7 @@ function Capoeirista({ playback, rig, partnerRig, markers }: { playback: Playbac
       if (jogo) jogo.end(playback.sim === sim);
       else partner.dispose();
     };
-  }, [playback, sim, wantsJogo]);
+  }, [playback, sim, wantsJogo, playerMode]);
   useEffect(() => {
     for (const g of playback.jogo?.players ?? (playback.sim ? [playback.sim] : [])) Object.assign(g, { speed, playing });
   }, [playback, speed, playing, jogo]);

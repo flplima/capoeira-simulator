@@ -33,6 +33,13 @@ export const en = {
   soloTitle: "One body does the moves you ask for (J)",
   jogoToggle: "Jogo",
   jogoTitle: "Two players play each other on their own (J)",
+  aiGroup: "Jogo AI",
+  aiLabels: { scripted: "Scripted", learned: "Trained", early: "Early AI" },
+  aiTitles: {
+    scripted: "Rule-based players with wind-up tell",
+    learned: "Self-play neural network players (?players=learned)",
+    early: "Trained players that read kick wind-ups early (?players=early)",
+  },
   keyJogo: "one or two players",
   toque: "Toque",
   tempoGroup: "Tempo",

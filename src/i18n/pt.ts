@@ -34,6 +34,13 @@ export const pt: Dictionary = {
   soloTitle: "Um corpo faz os golpes que você pede (J)",
   jogoToggle: "Jogo",
   jogoTitle: "Dois jogadores jogam um com o outro, sozinhos (J)",
+  aiGroup: "IA do jogo",
+  aiLabels: { scripted: "Regras", learned: "IA", early: "IA rápida" },
+  aiTitles: {
+    scripted: "Jogadores por regras com leitura de preparação",
+    learned: "Jogadores treinados por autojogo (?players=learned)",
+    early: "IA treinada que lê o golpe antes de o pé subir (?players=early)",
+  },
   keyJogo: "um ou dois jogadores",
   toque: "Toque",
   tempoGroup: "Andamento",

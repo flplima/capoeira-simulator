@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { CapoeiraContext } from "../context";
 import type { Playback } from "../playback";
 import { MANEUVER_NAMES, MOVE_NAMES } from "../sim/types";
+import { PLAYER_MODES, syncPlayerModeUrl, type PlayerMode } from "../sim/loader";
 import { ask, OFFERED, type Offered } from "../offered";
 import { SPEEDS } from "../machine";
 import { decimal, dict, t, useLang } from "../i18n/lang";
@@ -40,6 +41,7 @@ export function Controls({ playback }: { playback: Playback }) {
   const ready = live === "ginga" && playing;
   const music = CapoeiraContext.useSelector((s) => s.context.music);
   const jogo = CapoeiraContext.useSelector((s) => s.context.jogo);
+  const playerMode = CapoeiraContext.useSelector((s) => s.context.playerMode);
   const toqueId = CapoeiraContext.useSelector((s) => s.context.toque);
   const bpm = CapoeiraContext.useSelector((s) => s.context.bpm);
   const toque = TOQUES.find((q) => q.id === toqueId) ?? DEFAULT_TOQUE;
@@ -89,6 +91,25 @@ export function Controls({ playback }: { playback: Playback }) {
             </button>
           ))}
         </div>
+        {jogo && (
+          <div className="segmented" role="group" aria-label={t("aiGroup")}>
+            {PLAYER_MODES.map((mode: PlayerMode) => (
+              <button
+                key={mode}
+                aria-pressed={playerMode === mode}
+                disabled={!playback.sim}
+                onClick={() => {
+                  if (playerMode === mode) return;
+                  syncPlayerModeUrl(mode);
+                  send({ type: "SET_PLAYER_MODE", mode });
+                }}
+                title={dict().aiTitles[mode]}
+              >
+                {dict().aiLabels[mode]}
+              </button>
+            ))}
+          </div>
+        )}
         <label className="select toque" title={dict().toqueDescriptions[toque.id]}>
           <span className="sr-only">{t("toque")}</span>
           <select value={toque.id} onChange={(e) => send({ type: "SET_TOQUE", id: e.target.value })}>

@@ -4,8 +4,29 @@ import { LiveGinga } from "./simulation";
 import type { Tell } from "./tell";
 import type { LiveFiles, Simulation } from "./types";
 
+export type PlayerMode = "scripted" | "learned" | "early";
+export const PLAYER_MODES: readonly PlayerMode[] = ["scripted", "learned", "early"];
+
 /** The trained players the URL can ask for (?players=), and the file each is in. */
-const PLAYERS: Record<string, string> = { learned: "player.json", early: "player-early.json" };
+const PLAYERS: Record<Exclude<PlayerMode, "scripted">, string> = {
+  learned: "player.json",
+  early: "player-early.json",
+};
+
+/** Resolve the initial Jogo player mode from `?players=`. */
+export function resolvePlayerMode(search: string): PlayerMode {
+  const value = new URLSearchParams(search).get("players");
+  return value === "learned" || value === "early" ? value : "scripted";
+}
+
+/** Keep the URL's `?players=` query parameter in sync without adding history entries. */
+export function syncPlayerModeUrl(mode: PlayerMode) {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  if (mode === "scripted") url.searchParams.delete("players");
+  else url.searchParams.set("players", mode);
+  window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+}
 
 async function fetchJson<T>(url: string): Promise<T> {
   const r = await fetch(url);
@@ -13,11 +34,10 @@ async function fetchJson<T>(url: string): Promise<T> {
   return r.json() as Promise<T>;
 }
 
-/** Load the optional trained player network (?players=learned|early) or the scripted wind-up tell. */
-export async function loadJogoConfig(dir: string, search: string): Promise<{ net?: PlayerNet; tell?: Tell }> {
-  const file = PLAYERS[new URLSearchParams(search).get("players") ?? ""];
+/** Load the trained player network (`learned` | `early`) or the scripted wind-up tell (`scripted`). */
+export async function loadJogoConfig(dir: string, mode: PlayerMode): Promise<{ net?: PlayerNet; tell?: Tell }> {
   try {
-    if (file) return { net: await fetchJson<PlayerNet>(`${dir}${file}`) };
+    if (mode !== "scripted") return { net: await fetchJson<PlayerNet>(`${dir}${PLAYERS[mode]}`) };
     return { tell: await fetchJson<Tell>(`${dir}tell.json`) };
   } catch {
     return {};

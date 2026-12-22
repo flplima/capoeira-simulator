@@ -3,6 +3,7 @@ import { fetchText } from "./data/load";
 import { loadTexts, type MovementText } from "./data/text";
 import { OFFERED, type Offered } from "./offered";
 import { DEFAULT_TOQUE, MAX_BPM, MIN_BPM, TOQUES } from "./music/toques";
+import { resolvePlayerMode, type PlayerMode } from "./sim/loader";
 
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25] as const;
 
@@ -23,6 +24,8 @@ interface Context {
   music: boolean;
   /** Whether two players play each other on their own (the jogo), or one body does what the buttons ask. */
   jogo: boolean;
+  /** Which AI drives the two players in Jogo mode (synced with ?players=). */
+  playerMode: PlayerMode;
 }
 
 type Event =
@@ -35,7 +38,8 @@ type Event =
   | { type: "SET_TOQUE"; id: string }
   | { type: "SET_BPM"; bpm: number }
   | { type: "TOGGLE_MUSIC" }
-  | { type: "TOGGLE_JOGO" };
+  | { type: "TOGGLE_JOGO" }
+  | { type: "SET_PLAYER_MODE"; mode: PlayerMode };
 
 /** Commands for the animation loop, which owns the simulation. */
 export type Emitted = { type: "step" };
@@ -65,6 +69,7 @@ export const capoeiraMachine = setup({
     bpm: DEFAULT_TOQUE.bpm,
     music: false,
     jogo: true,
+    playerMode: typeof location !== "undefined" ? resolvePlayerMode(location.search) : "scripted",
   },
   invoke: {
     src: "loadTexts",
@@ -85,6 +90,7 @@ export const capoeiraMachine = setup({
     SET_BPM: { actions: assign({ bpm: ({ event }) => Math.round(Math.min(Math.max(event.bpm, MIN_BPM), MAX_BPM)) }) },
     TOGGLE_MUSIC: { actions: assign({ music: ({ context }) => !context.music }) },
     TOGGLE_JOGO: { actions: assign({ jogo: ({ context }) => !context.jogo }) },
+    SET_PLAYER_MODE: { actions: assign({ playerMode: ({ event }) => event.mode }) },
     // Stepping is for studying a single moment, so it pauses.
     STEP: { target: ".paused", actions: emit({ type: "step" } as const) },
   },
