@@ -50,20 +50,58 @@ FEET = [SENSED.index(f"foot_{side}") * PER_POINT for side in "lr"]
 HIPS = SENSED.index("hips") * PER_POINT
 
 CLOSE = 0.3  # m: a kick passing this near the other's body is a kick that asks for a dodge
+DOWN = 0.55  # m: the other's hips this low are on the floor (matches src/sim/learned.ts)
 KEEP = (1.84, 2.06)  # m between the hips that costs nothing (below 1.84 m kicks collide with dodges in physics)
 # A dodge gives up the player's own next kick, so dodging a kick has to earn more than throwing one;
 # close kicks have to outweigh the risk of a rare hit, else self-play stops kicking altogether.
 EARN = {"close": 1.2, "dodged": 1.5, "hit": -3.0, "answer": 0.3, "idle": -0.3, "touch": -0.1, "apart": -0.15, "jerk": -0.15, "walk": -0.05}
 
 
+class TellReader:
+    """Frozen wind-up detector (ml/tell.py) evaluated in numpy so worker processes stay light."""
+
+    def __init__(self, path: str):
+        import torch
+
+        saved = torch.load(path, weights_only=False)
+        self.mean = np.asarray(saved["mean"], dtype=np.float64)
+        self.std = np.asarray(saved["std"], dtype=np.float64)
+        threshold = float(saved["threshold"])
+        self.logit = float(np.log(threshold / (1.0 - threshold)))
+        state = saved["net"]
+        indices = sorted({int(k.split(".")[0]) for k in state if k.endswith(".weight")})
+        self.layers = [
+            (state[f"{i}.weight"].detach().cpu().numpy().astype(np.float64), state[f"{i}.bias"].detach().cpu().numpy().astype(np.float64))
+            for i in indices
+        ]
+
+    def __call__(self, sensed: np.ndarray) -> str | None:
+        x = (sensed - self.mean) / self.std
+        for i, (w, b) in enumerate(self.layers):
+            x = w @ x + b
+            if i < len(self.layers) - 1:
+                x = np.where(x < 0.0, np.expm1(x), x)
+        return ("r" if x[1] > 0.0 else "l") if x[0] > self.logit else None
+
+
 class JogoEnv:
-    def __init__(self, seed: int | None = None, choices: str = "data/choices.json"):
+    def __init__(
+        self,
+        seed: int | None = None,
+        choices: str = "data/choices.json",
+        tell: str | None = None,
+        touch_penalty: float = EARN["touch"],
+        keep: tuple[float, float] = KEEP,
+    ):
         self.rng = np.random.default_rng(seed)
         self.roda = Roda()
         joints = duck_joints(mujoco.MjModel.from_xml_path("humanoid.xml"))
         for choreo in self.roda.players:
             choreo.legs, choreo.trunk, choreo.guard = joints
         self.choices = json.loads(Path(choices).read_text())
+        self.tell = TellReader(tell) if tell else None
+        self.touch_penalty = touch_penalty
+        self.keep = keep
         self.senses = [Sense(p, int(self.rng.integers(2**31))) for p in (0, 1)]
         self.count = dict.fromkeys(["kicks", "close", "dodged", "hit", "wide", "dodges", "idle", "touching", "decisions", "apart"], 0.0)
         self.reset()
@@ -193,7 +231,15 @@ class JogoEnv:
         rewards, and whether the jogo's time is up (the caller resets)."""
         reward, nq = np.zeros(2), self.roda.nq
         for p in (0, 1):
-            self._ask(p, CHOICES[int(actions[p, 0])], reward)
+            choice = CHOICES[int(actions[p, 0])]
+            if self.tell and not self.dodging(p):
+                hips = self.roda.d.qpos[p * nq + 1]
+                other_up = bool(self.seen[p][HIPS + 6]) and (self.seen[p][HIPS + 1] + hips > DOWN)
+                if other_up:
+                    coming = self.tell(self.seen[p])
+                    if coming:
+                        choice = f"esquiva:{coming}"
+            self._ask(p, choice, reward)
         for _ in range(DECIDE):
             for p in (0, 1):
                 self._walk(p, actions[p, 1:])
@@ -207,10 +253,10 @@ class JogoEnv:
         nav = np.clip(actions[:, 1:], -1.0, 1.0)
         reward += EARN["jerk"] * np.sum((nav - self.prev_nav) ** 2, axis=1) + EARN["walk"] * np.sum(nav ** 2, axis=1)
         self.prev_nav = nav
-        reward += EARN["apart"] * (max(KEEP[0] - apart, 0.0) + max(apart - KEEP[1], 0.0))
-        if not any(self.kick) and self.roda.touching():
+        reward += EARN["apart"] * (max(self.keep[0] - apart, 0.0) + max(apart - self.keep[1], 0.0))
+        if (self.tell or not any(self.kick)) and self.roda.touching():
             self.count["touching"] += 1
-            reward += EARN["touch"]
+            reward += self.touch_penalty
         self.count["decisions"] += 1
         self.count["apart"] += apart
         return self.observe(), reward, self.roda.time >= EPISODE

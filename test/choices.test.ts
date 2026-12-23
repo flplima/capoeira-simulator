@@ -51,4 +51,14 @@ describe("exported move choices", () => {
     expect(cocorinha![row114][7].l).toBe(0);
     expect(cocorinha![row114][8].l).toBe(0);
   });
+
+  it("uses stable left-leg joelhada entries (0.40/0.45) at 114 and 130 bpm", () => {
+    for (const bpm of [114, 130]) {
+      const row = moves.joelhada[tempos.indexOf(bpm)];
+      for (const choice of row) {
+        expect(choice.side).toBe("l");
+        expect([0.4, 0.45]).toContain(choice.entry);
+      }
+    }
+  });
 });

@@ -35,6 +35,9 @@ const FEET = (["l", "r"] as Side[]).map((side) => SENSED.indexOf(`foot_${side}`)
 const DOWN = 0.55;
 /** Closest distance (m) the learned player walks forward to (matches ScriptedPlayer.apart and jogo_env.KEEP[0]). */
 const CLOSE = 1.84;
+/** Early AI dodges in the wind-up (sometimes falling back to a stationary duck), so it keeps a little more room. */
+const CLOSE_EARLY = 1.94;
+const STEP_BACK = 1.88;
 
 export class LearnedPlayer {
   readonly sense: Sense;
@@ -93,7 +96,12 @@ export class LearnedPlayer {
     } else if (!me.busy && this.since >= rules.rest && me.network === "ginga") {
       // Walking on the way back from a move (before handback to ginga) topples the body.
       let [forward, side, turn] = this.walk;
-      if (s[HIPS + 6] && Math.hypot(s[HIPS], s[HIPS + 2]) < CLOSE) forward = Math.min(forward, 0);
+      if (s[HIPS + 6]) {
+        const apart = Math.hypot(s[HIPS], s[HIPS + 2]);
+        const limit = this.net.tell ? CLOSE_EARLY : CLOSE;
+        if (apart < limit) forward = Math.min(forward, 0);
+        if (this.net.tell && apart < STEP_BACK) forward = Math.min(forward, -rules.pace * 0.6);
+      }
       Object.assign(me.nav, { forward, side, turn });
     }
   }

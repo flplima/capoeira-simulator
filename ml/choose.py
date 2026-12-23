@@ -51,6 +51,7 @@ JOGO_ENTRIES = [
     ("joelhada", "r", (0.9, 0.95), 0.0, 114, 130),
     ("queixada", "l", (0.4,), 0.5, 96, 96),
     ("martelo", "l", (0.5,), 0.4, 114, 130),
+    ("joelhada", "l", (0.5,), 0.4, 114, 130),
     ("esquiva-baixa", "l", (0.4,), 0.45, 60, 130),
     ("esquiva-baixa", "r", (0.0,), 0.9, 60, 130),
 ]
@@ -58,8 +59,9 @@ JOGO_ENTRIES = [
 # the right martelo and queixada at 114-130 bpm (ba0def5), the right ponteira from 90 bpm up (89cecc5 at 120; at 90
 # it fell at 0.9 and 3 more times at 0.0 while the left stood 0/480), the left meia-lua-de-frente at 72 (b68db26),
 # and the left bencao at 96 bpm (0.45 fell in OOS seed=6054 and 0.50 fell 3/240 in OOS learned 90 bpm while right
-# bencao stood 180/180 across 0.90/0.95/0.00).
-JOGO_LEGS = ["martelo:l:110", "queixada:l:110", "ponteira:l:90", "meia-lua-de-frente:r:-96", "bencao:r:90-100"]
+# bencao stood 180/180 across 0.90/0.95/0.00); right joelhada at 114-130 bpm (0.00 fell in seeds 4015 & 4053 at 120
+# bpm, and left joelhada at 0.50 fell in seed 4026, while left joelhada at 0.40/0.45 stood 0/240).
+JOGO_LEGS = ["martelo:l:110", "queixada:l:110", "ponteira:l:90", "joelhada:l:110", "meia-lua-de-frente:r:-96", "bencao:r:90-100"]
 # Immediate dodge bins (`now`) that stand alone in choose.py but topple in two-body jogos: (move, side, bpm, bins).
 # Left cocorinha at 78 bpm bin 6 (0.431-0.436) and 114 bpm bins 7-8 (0.490-0.505) caused all 5/5 falls in 720
 # early-AI jogos; dropping them took all 4 affected shards (240 jogos) from 5 -> 0 falls with 99.90% dodged.

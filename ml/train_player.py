@@ -10,6 +10,7 @@ gets a line per iteration: the mean reward per decision, and how the jogos went 
 """
 
 import argparse
+from collections import deque
 import json
 import multiprocessing as mp
 import time
@@ -19,7 +20,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from jogo_env import CHOICES, DECIDE, NAV, OBS, JogoEnv, summary
+from jogo_env import CHOICES, DECIDE, EARN, KEEP, NAV, OBS, JogoEnv, summary
 from roda import STEP
 from train import RunningNorm, mlp
 
@@ -52,10 +53,10 @@ class Player(nn.Module):
         return act, self.log_prob(obs, act)[0], self.critic(obs).squeeze(-1)
 
 
-def jogos(conn, seeds: list[int], choices: str) -> None:
+def jogos(conn, seeds: list[int], choices: str, tell: str | None, touch_penalty: float, keep: tuple[float, float]) -> None:
     """A process playing several jogos: it takes both players' actions for each and answers with their inputs,
     rewards, whether the jogo ended (a new one has started) and the inputs it ended on; "tally" asks for the counts."""
-    envs = [JogoEnv(seed, choices=choices) for seed in seeds]
+    envs = [JogoEnv(seed, choices=choices, tell=tell, touch_penalty=touch_penalty, keep=keep) for seed in seeds]
     conn.send(np.stack([env.observe() for env in envs]))
     while (message := conn.recv()) is not None:
         if isinstance(message, str):
@@ -74,12 +75,20 @@ def jogos(conn, seeds: list[int], choices: str) -> None:
 class Jogos:
     """Jogos played side by side in `workers` processes, their players flattened: 2 × envs rows."""
 
-    def __init__(self, envs: int, workers: int, choices: str = "data/choices.json"):
+    def __init__(
+        self,
+        envs: int,
+        workers: int,
+        choices: str = "data/choices.json",
+        tell: str | None = None,
+        touch_penalty: float = EARN["touch"],
+        keep: tuple[float, float] = KEEP,
+    ):
         self.pipes, self.sizes = [], [len(part) for part in np.array_split(np.arange(envs), workers)]
         seed = 0
         for size in self.sizes:
             here, there = mp.Pipe()
-            mp.Process(target=jogos, args=(there, list(range(seed, seed + size)), choices), daemon=True).start()
+            mp.Process(target=jogos, args=(there, list(range(seed, seed + size)), choices, tell, touch_penalty, keep), daemon=True).start()
             self.pipes.append(here)
             seed += size
         self.obs = np.concatenate([pipe.recv() for pipe in self.pipes]).reshape(-1, OBS)
@@ -115,9 +124,9 @@ def save(path: Path, player: Player, norm: RunningNorm) -> None:
     torch.save({"player": player.state_dict(), "mean": norm.mean, "var": norm.var, "count": norm.count, "obs": OBS, "choices": CHOICES}, path)
 
 
-def evaluate(path: str, minutes: float, choices: str = "data/choices.json") -> None:
+def evaluate(path: str, minutes: float, choices: str = "data/choices.json", tell: str | None = None, keep: tuple[float, float] = KEEP) -> None:
     player, norm = load(path)
-    env = JogoEnv(seed=1000, choices=choices)
+    env = JogoEnv(seed=1000, choices=choices, tell=tell, keep=keep)
     obs = env.observe()
     for _ in range(round(minutes * 60 / (DECIDE * STEP))):
         with torch.no_grad():
@@ -140,22 +149,29 @@ def main() -> None:
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--entropy", type=float, default=ENTROPY)
     parser.add_argument("--choices", default="data/choices.json")
+    parser.add_argument("--tell", help="frozen tell.pt wind-up detector to feed during self-play (Early AI)")
+    parser.add_argument("--touch-penalty", type=float, default=EARN["touch"], help="reward penalty when bodies touch")
+    parser.add_argument("--keep-min", type=float, default=KEEP[0], help="minimum preferred distance between hips (m)")
+    parser.add_argument("--keep-max", type=float, default=KEEP[1], help="maximum preferred distance between hips (m)")
     parser.add_argument("--warm", type=int, default=0, help="iterations at the start that train only the critic: for an --init that was taught (teach_player.py) and has none")
     args = parser.parse_args()
+    keep = (args.keep_min, args.keep_max)
     if args.eval:
-        return evaluate(args.eval, args.minutes, args.choices)
+        return evaluate(args.eval, args.minutes, args.choices, args.tell, keep)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     torch.set_num_threads(1)
     player, norm = load(args.init) if args.init else (Player(), RunningNorm(OBS))
     optimizer = torch.optim.Adam(player.parameters(), lr=args.lr)
-    envs = Jogos(args.envs, args.workers, args.choices)
+    envs = Jogos(args.envs, args.workers, args.choices, args.tell, args.touch_penalty, keep)
     T, N = args.horizon, 2 * args.envs
     obs_buf, act_buf = np.zeros((T, N, OBS), np.float32), np.zeros((T, N, 1 + NAV), np.float32)
     logp_buf, rew_buf, done_buf, val_buf = (np.zeros((T, N), np.float32) for _ in range(4))
     value = lambda x: player.critic(torch.from_numpy(norm(x).astype(np.float32))).squeeze(-1).numpy()
 
     start, iteration = time.time(), 0
+    recent: deque[float] = deque(maxlen=10)
+    best_reward = -float("inf")
     with open(out / "log.jsonl", "a") as log:
         while time.time() - start < args.minutes * 60:
             earned = 0.0
@@ -196,6 +212,12 @@ def main() -> None:
             line = {"iteration": iteration, "minutes": round((time.time() - start) / 60, 1), "reward": round(earned, 4), "std": round(float(player.log_std.detach().exp().mean()), 3), **summary(envs.tally())}
             log.write(json.dumps(line) + "\n")
             log.flush()
+            recent.append(earned)
+            if len(recent) >= 10:
+                avg = sum(recent) / len(recent)
+                if avg > best_reward:
+                    best_reward = avg
+                    save(out / "best.pt", player, norm)
             if iteration % 10 == 0:
                 save(out / "last.pt", player, norm)
     save(out / "last.pt", player, norm)

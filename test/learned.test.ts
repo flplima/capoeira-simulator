@@ -91,6 +91,24 @@ describe("LearnedPlayer safety guards", () => {
     expect(me.nav.side).toBeGreaterThan(0);
   });
 
+  it("keeps extra room and steps gently back when Early AI is within close kick range", () => {
+    const me = fakeBody("ginga");
+    const other = fakeBody("ginga");
+    const net = fixedNet(0, [1, 0.2, 0], true);
+    // Tell network is installed (Early AI) but not currently firing on a kick.
+    net.tell!.layers[0].bias = [-10, 1];
+    const player = new LearnedPlayer(me, other, () => 0.5, moves, net);
+    // Between STEP_BACK (1.88) and CLOSE_EARLY (1.94): forward clamped to 0.
+    withSense(player, [0, 0, 1.9]);
+    player.think();
+    expect(me.nav.forward).toBe(0);
+
+    // Below STEP_BACK (1.88): steps gently backward.
+    withSense(player, [0, 0, 1.8]);
+    player.think();
+    expect(me.nav.forward).toBeLessThan(0);
+  });
+
   it("does not trigger a tell-based dodge or kick while the partner is down on the floor", () => {
     const me = fakeBody("ginga");
     const other = fakeBody("ginga");
