@@ -4,7 +4,7 @@ import type { Playback } from "../playback";
 import { MANEUVER_NAMES, MOVE_NAMES } from "../sim/types";
 import { PLAYER_MODES, syncPlayerModeUrl, type PlayerMode } from "../sim/loader";
 import { ask, OFFERED, type Offered } from "../offered";
-import { SPEEDS } from "../machine";
+import { SLOW_SPEED, SPEEDS } from "../machine";
 import { decimal, dict, t, useLang } from "../i18n/lang";
 import { berimbau } from "../music/berimbau";
 import { DEFAULT_TOQUE, MAX_BPM, MIN_BPM, TOQUES } from "../music/toques";
@@ -51,10 +51,20 @@ export function Controls({ playback }: { playback: Playback }) {
     <div className="controls">
       <div className="player" role="group" aria-label={t("playerGroup")}>
         <div className="transport">
-          <button className="play" onClick={() => send({ type: "TOGGLE_PLAY" })} aria-label={t(playing ? "pause" : "play")} title={t("playPauseTitle")}>
+          <button type="button" className="play" onClick={() => send({ type: "TOGGLE_PLAY" })} aria-label={t(playing ? "pause" : "play")} title={t("playPauseTitle")}>
             {playing ? "❚❚" : "▶"}
           </button>
-          <button onClick={() => send({ type: "STEP" })} disabled={!playback.sim} aria-label={t("step")} title={t("stepTitle", { dt: decimal(0.03, 2) })}>
+          <button
+            type="button"
+            className="slow-toggle"
+            aria-pressed={speed === SLOW_SPEED}
+            aria-label={t("slowMo")}
+            title={t("slowMoTitle")}
+            onClick={() => send({ type: "TOGGLE_SLOW" })}
+          >
+            ½×
+          </button>
+          <button type="button" onClick={() => send({ type: "STEP" })} disabled={!playback.sim} aria-label={t("step")} title={t("stepTitle", { dt: decimal(0.03, 2) })}>
             ⏭
           </button>
         </div>

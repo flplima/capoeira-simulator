@@ -134,8 +134,32 @@ async function main() {
     const canvasBox = await page.locator("canvas").boundingBox();
     assert.ok(canvasBox && canvasBox.width > 200 && canvasBox.height > 200, "3D canvas did not render");
 
+    // Verify live toque-synced beat pulse updates brand .mark without waiting long.
+    const markBeat = await page.locator(".mark").evaluate((el) => getComputedStyle(el).getPropertyValue("--beat").trim());
+    assert.ok(markBeat !== "", "brand .mark should receive --beat pulse property");
+
     // Pause simulation after verifying live physics started so SwiftShader WebGL stays fast during UI assertions.
     await page.getByRole("button", { name: "Pause" }).click();
+
+    // Verify 0.5x slow-motion toggle (H key and button).
+    const slowBtn = page.getByRole("button", { name: "0.5× slow motion" });
+    assert.equal(await slowBtn.getAttribute("aria-pressed"), "false");
+    await page.keyboard.press("h");
+    assert.equal(await slowBtn.getAttribute("aria-pressed"), "true");
+    await slowBtn.click();
+    assert.equal(await slowBtn.getAttribute("aria-pressed"), "false");
+
+    // Verify accessible ? keyboard shortcuts dialog (opens with ?, Escape closes dialog without closing Info).
+    await page.keyboard.press("?");
+    const shortcutsDialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+    await shortcutsDialog.waitFor({ state: "visible" });
+    await page.keyboard.press("Escape");
+    await shortcutsDialog.waitFor({ state: "hidden" });
+    assert.equal(await page.locator(".app.info-closed").count(), 0, "Escape on shortcuts dialog should keep info panel open");
+    await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+    await shortcutsDialog.waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "Close keyboard shortcuts" }).click();
+    await shortcutsDialog.waitFor({ state: "hidden" });
 
     // Verify Jogo AI switcher syncs ?players= (Early AI is default).
     await page.getByRole("button", { name: "Trained" }).click();

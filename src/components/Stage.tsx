@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Grid, OrbitControls } from "@react-three/drei";
-import { Vector3, type PerspectiveCamera } from "three";
+import { Color, Vector3, type Mesh, type MeshBasicMaterial, type PerspectiveCamera } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three/examples/jsm/controls/OrbitControls.js";
 import { CAMERA_OFFSETS } from "../camera";
 import { CapoeiraContext } from "../context";
@@ -10,12 +10,20 @@ import { Jogo } from "../sim/jogo";
 import { loadJogoConfig, loadLive } from "../sim/loader";
 import { LiveGinga } from "../sim/simulation";
 import { berimbau } from "../music/berimbau";
+import { toquePulse } from "../music/pulse";
+import { DEFAULT_TOQUE, TOQUES, type Stroke } from "../music/toques";
 import { buildRig, type Rig } from "../rig/rig";
 import { Markers } from "../physics/markers";
 import { FloorMarkers } from "./FloorMarkers";
 import { FloorTriangle } from "./FloorTriangle";
 
 const RODA_RADIUS = 2.4;
+const RING_BASE = new Color("#3a3a40");
+const PULSE_COLORS: Record<Stroke, Color> = {
+  dong: new Color("#e0a82e"),
+  ding: new Color("#f4cf6a"),
+  chiado: new Color("#9e8650"),
+};
 /** Height the camera orbits around: the middle of the body, so it sits in the middle of the stage. */
 const TARGET_Y = 0.9;
 /** The trained ginga, kicks, esquiva and recovery (ml/export_web.py). */
@@ -166,16 +174,73 @@ function Lens() {
   return null;
 }
 
-function Roda() {
+function Roda({ playback, markRef }: { playback: Playback; markRef: RefObject<HTMLSpanElement | null> }) {
+  const toqueId = CapoeiraContext.useSelector((s) => s.context.toque);
+  const playing = CapoeiraContext.useSelector((s) => s.matches("playing"));
+  const music = CapoeiraContext.useSelector((s) => s.context.music);
+  const stateRef = useRef({
+    toque: TOQUES.find((q) => q.id === toqueId) ?? DEFAULT_TOQUE,
+    playing,
+    music,
+  });
+  const ringMeshRef = useRef<Mesh>(null);
+  const ringMatRef = useRef<MeshBasicMaterial>(null);
+  const glowMatRef = useRef<MeshBasicMaterial>(null);
+  const lastBeatRef = useRef(-1);
+
+  useEffect(() => {
+    stateRef.current = {
+      toque: TOQUES.find((q) => q.id === toqueId) ?? DEFAULT_TOQUE,
+      playing,
+      music,
+    };
+  }, [toqueId, playing, music]);
+
+  useEffect(() => {
+    const el = markRef.current;
+    return () => {
+      el?.style.removeProperty("--beat");
+    };
+  }, [markRef]);
+
+  useFrame(() => {
+    const { toque, playing: isPlaying, music: musicOn } = stateRef.current;
+    const barPhase = berimbau.barPhase();
+    const phase = barPhase ?? (isPlaying ? (playback.sim?.phase ?? null) : null);
+    const { energy, stroke } = toquePulse(toque, phase);
+    const level = energy * (barPhase !== null || musicOn ? 1 : 0.7);
+    const targetColor = stroke ? PULSE_COLORS[stroke] : RING_BASE;
+
+    if (ringMatRef.current) {
+      ringMatRef.current.color.copy(RING_BASE).lerp(targetColor, level * 0.92);
+    }
+    if (ringMeshRef.current) {
+      ringMeshRef.current.scale.setScalar(1 + level * 0.008);
+    }
+    if (glowMatRef.current) {
+      glowMatRef.current.color.copy(targetColor);
+      glowMatRef.current.opacity = level * 0.34;
+    }
+    const el = markRef.current;
+    if (el && Math.abs(level - lastBeatRef.current) > 0.005) {
+      lastBeatRef.current = level;
+      el.style.setProperty("--beat", level.toFixed(3));
+    }
+  });
+
   return (
     <group rotation-x={-Math.PI / 2}>
       <mesh position-z={-0.004}>
         <circleGeometry args={[14, 64]} />
         <meshStandardMaterial color="#1a1b1f" roughness={1} />
       </mesh>
-      <mesh>
+      <mesh position-z={-0.001}>
+        <ringGeometry args={[RODA_RADIUS - 0.045, RODA_RADIUS + 0.045, 128]} />
+        <meshBasicMaterial ref={glowMatRef} color="#e0a82e" transparent opacity={0} depthWrite={false} />
+      </mesh>
+      <mesh ref={ringMeshRef}>
         <ringGeometry args={[RODA_RADIUS - 0.012, RODA_RADIUS + 0.012, 128]} />
-        <meshBasicMaterial color="#3a3a40" />
+        <meshBasicMaterial ref={ringMatRef} color="#3a3a40" />
       </mesh>
       <mesh>
         <ringGeometry args={[0.04, 0.055, 32]} />
@@ -185,7 +250,7 @@ function Roda() {
   );
 }
 
-export function Stage({ playback }: { playback: Playback }) {
+export function Stage({ playback, markRef }: { playback: Playback; markRef: RefObject<HTMLSpanElement | null> }) {
   const rig = useMemo(() => buildRig(), []);
   const partnerRig = useMemo(() => buildRig(PARTNER_PAINT), []);
   const markers = useMemo(() => new Markers(rig), [rig]);
@@ -198,7 +263,7 @@ export function Stage({ playback }: { playback: Playback }) {
       <hemisphereLight args={["#f3efe6", "#26262b", 1.1]} />
       <directionalLight position={[3, 6, 4]} intensity={2.2} />
       <directionalLight position={[-4, 3, -3]} intensity={0.6} color="#b9c4ff" />
-      <Roda />
+      <Roda playback={playback} markRef={markRef} />
       {/* 25 cm cells, 1 m sections. */}
       <Grid
         position={[0, 0.001, 0]}

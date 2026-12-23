@@ -23,5 +23,5 @@ export default defineConfig({
   preview: { port },
   // The physics tests take seconds each, and several times that on a busy machine: a short limit fails them there
   // for no fault of theirs.
-  test: { testTimeout: 30_000 },
+  test: { exclude: ["**/node_modules/**", "**/.claude/**"], testTimeout: 30_000 },
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { EventFromLogic } from "xstate";
 import { CAMERA_VIEWS } from "./camera";
 import { CapoeiraContext } from "./context";
@@ -9,6 +9,7 @@ import { Controls } from "./components/Controls";
 import { Info } from "./components/Info";
 import { LanguageSwitch } from "./components/LanguageSwitch";
 import { MoveCallout } from "./components/MoveCallout";
+import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { dict, t, useLang } from "./i18n/lang";
 import { berimbau } from "./music/berimbau";
 import { useBerimbau } from "./music/useBerimbau";
@@ -19,6 +20,7 @@ const COMPACT_LAYOUT = "(max-width: 900px), (max-height: 520px)";
 
 const KEYS: Record<string, EventFromLogic<typeof capoeiraMachine>> = {
   " ": { type: "TOGGLE_PLAY" },
+  h: { type: "TOGGLE_SLOW" },
   ".": { type: "STEP" },
   m: { type: "TOGGLE_MUSIC" },
   j: { type: "TOGGLE_JOGO" },
@@ -32,7 +34,7 @@ function isEditableOrControl(target: EventTarget | null) {
   return target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName);
 }
 
-function useKeyboard(playback: Playback, onEscape: () => void) {
+function useKeyboard(playback: Playback, onEscape: () => void, onToggleShortcuts: () => void) {
   const actor = CapoeiraContext.useActorRef();
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -42,6 +44,11 @@ function useKeyboard(playback: Playback, onEscape: () => void) {
         return;
       }
       if (isEditableOrControl(e.target)) return;
+      if (e.key === "?") {
+        e.preventDefault();
+        onToggleShortcuts();
+        return;
+      }
       const lower = e.key.toLowerCase();
       const event = KEYS[e.key.length === 1 ? lower : e.key];
       // In a jogo the two players choose their own moves and steps: only the app's keys act.
@@ -104,15 +111,17 @@ function useKeyboard(playback: Playback, onEscape: () => void) {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [actor, playback, onEscape]);
+  }, [actor, playback, onEscape, onToggleShortcuts]);
 }
 
 function Shell() {
   const [playback] = useState(() => new Playback());
+  const markRef = useRef<HTMLSpanElement>(null);
   const sim = useSyncExternalStore(playback.subscribe, () => playback.sim);
   const error = useSyncExternalStore(playback.subscribe, () => playback.error);
   // The info panel starts open beside the stage on a laptop, closed on a phone where it covers the controls.
   const [infoOpen, setInfoOpen] = useState(() => !window.matchMedia(COMPACT_LAYOUT).matches);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   useEffect(() => {
     const media = window.matchMedia(COMPACT_LAYOUT);
     const onChange = (e: MediaQueryListEvent) => {
@@ -125,7 +134,12 @@ function Shell() {
   const actor = CapoeiraContext.useActorRef();
   const jogo = CapoeiraContext.useSelector((s) => s.context.jogo);
   const cameraView = CapoeiraContext.useSelector((s) => s.context.camera);
-  const closeInfo = useCallback(() => setInfoOpen(false), []);
+  const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
+  const toggleShortcuts = useCallback(() => setShortcutsOpen((open) => !open), []);
+  const handleEscape = useCallback(() => {
+    if (shortcutsOpen) setShortcutsOpen(false);
+    else setInfoOpen(false);
+  }, [shortcutsOpen]);
   const inspectTopic = useCallback(
     (topic: Topic) => {
       actor.send({ type: "SHOW", topic });
@@ -133,7 +147,7 @@ function Shell() {
     },
     [actor],
   );
-  useKeyboard(playback, closeInfo);
+  useKeyboard(playback, handleEscape, toggleShortcuts);
   useBerimbau();
   useEffect(() => {
     document.title = t("title");
@@ -142,9 +156,9 @@ function Shell() {
   return (
     <div className={`app ${infoOpen ? "info-open" : "info-closed"}`}>
       <div className="stage">
-        <Stage playback={playback} />
+        <Stage playback={playback} markRef={markRef} />
         <header className="brand">
-          <span className="mark" aria-hidden />
+          <span ref={markRef} className="mark" aria-hidden />
           Capoeira{" "}
           <span className="muted">
             <span className="brand-sep" aria-hidden>
@@ -155,7 +169,18 @@ function Shell() {
         </header>
         <div className="stage-actions">
           <LanguageSwitch />
-          <button className="info-toggle" aria-expanded={infoOpen} aria-label={t(infoOpen ? "infoCloseLabel" : "infoOpenLabel")} onClick={() => setInfoOpen(!infoOpen)}>
+          <button
+            type="button"
+            className="shortcuts-toggle"
+            aria-haspopup="dialog"
+            aria-expanded={shortcutsOpen}
+            aria-label={t("shortcutsOpenLabel")}
+            title={t("shortcutsOpenTitle")}
+            onClick={toggleShortcuts}
+          >
+            ?
+          </button>
+          <button type="button" className="info-toggle" aria-expanded={infoOpen} aria-label={t(infoOpen ? "infoCloseLabel" : "infoOpenLabel")} onClick={() => setInfoOpen(!infoOpen)}>
             {t(infoOpen ? "infoClose" : "infoOpen")}
           </button>
         </div>
@@ -191,15 +216,16 @@ function Shell() {
       <div className="dock">
         <Controls playback={playback} />
         <p className="keys">
-          <kbd>{t("keySpace")}</kbd> {t("keyPlay")} · <kbd>J</kbd> {t("keyJogo")} ·{" "}
+          <kbd>{t("keySpace")}</kbd> {t("keyPlay")} · <kbd>H</kbd> {t("keySlowMo")} · <kbd>J</kbd> {t("keyJogo")} ·{" "}
           {!jogo && (
             <>
               <kbd>1</kbd>–<kbd>{OFFERED.length}</kbd> {t("keyMoves")} · <kbd>WASD</kbd>/<kbd>Q</kbd><kbd>R</kbd> {t("keyWalk")} · <kbd>O</kbd> {t("keyOrbit")} ·{" "}
             </>
           )}
-          <kbd>C</kbd> {t("keyCamera")} · <kbd>M</kbd> {t("keyBerimbau")}
+          <kbd>C</kbd> {t("keyCamera")} · <kbd>M</kbd> {t("keyBerimbau")} · <kbd>?</kbd> {t("keyShortcuts")}
         </p>
       </div>
+      <ShortcutsDialog open={shortcutsOpen} onClose={closeShortcuts} />
     </div>
   );
 }

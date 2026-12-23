@@ -7,6 +7,7 @@ import { DEFAULT_TOQUE, MAX_BPM, MIN_BPM, TOQUES } from "./music/toques";
 import { resolvePlayerMode, type PlayerMode } from "./sim/loader";
 
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25] as const;
+export const SLOW_SPEED = 0.5;
 
 /** The info tabs: the ginga and what the app offers (src/offered.ts); each names public/data/movements/<id>.yaml. */
 export type Topic = "ginga" | Offered["topic"];
@@ -18,6 +19,8 @@ interface Context {
   /** The movement the info panel shows: the ginga, or the move last asked for. */
   topic: Topic;
   speed: number;
+  /** Speed restored when leaving 0.5× slow motion (H). */
+  normalSpeed: number;
   /** Berimbau toque and its tempo; the simulated ginga follows the tempo. */
   toque: string;
   bpm: number;
@@ -35,6 +38,7 @@ interface Context {
 type Event =
   | { type: "TOGGLE_PLAY" }
   | { type: "SET_SPEED"; speed: number }
+  | { type: "TOGGLE_SLOW" }
   | { type: "FASTER" }
   | { type: "SLOWER" }
   | { type: "STEP" }
@@ -71,6 +75,7 @@ export const capoeiraMachine = setup({
     texts: {},
     topic: "ginga",
     speed: 1,
+    normalSpeed: 1,
     toque: DEFAULT_TOQUE.id,
     bpm: DEFAULT_TOQUE.bpm,
     music: false,
@@ -85,9 +90,31 @@ export const capoeiraMachine = setup({
   },
   initial: "playing",
   on: {
-    SET_SPEED: { actions: assign({ speed: ({ event }) => event.speed }) },
-    FASTER: { actions: assign({ speed: ({ context }) => shiftSpeed(context.speed, 1) }) },
-    SLOWER: { actions: assign({ speed: ({ context }) => shiftSpeed(context.speed, -1) }) },
+    SET_SPEED: {
+      actions: assign(({ event, context }) => ({
+        speed: event.speed,
+        normalSpeed: event.speed === SLOW_SPEED ? context.normalSpeed : event.speed,
+      })),
+    },
+    TOGGLE_SLOW: {
+      actions: assign(({ context }) =>
+        context.speed === SLOW_SPEED
+          ? { speed: context.normalSpeed === SLOW_SPEED ? 1 : context.normalSpeed }
+          : { speed: SLOW_SPEED, normalSpeed: context.speed },
+      ),
+    },
+    FASTER: {
+      actions: assign(({ context }) => {
+        const speed = shiftSpeed(context.speed, 1);
+        return { speed, normalSpeed: speed === SLOW_SPEED ? context.normalSpeed : speed };
+      }),
+    },
+    SLOWER: {
+      actions: assign(({ context }) => {
+        const speed = shiftSpeed(context.speed, -1);
+        return { speed, normalSpeed: speed === SLOW_SPEED ? context.normalSpeed : speed };
+      }),
+    },
     SHOW: { actions: assign({ topic: ({ event }) => event.topic }) },
     SET_TOQUE: {
       actions: assign(({ event, context }) => {
