@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { OFFERED } from "../offered";
 import { t, useLang } from "../i18n/lang";
 
@@ -15,14 +15,20 @@ interface ShortcutSection {
 export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   useLang();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const handleClose = useEffectEvent(onClose);
 
   useEffect(() => {
     const el = dialogRef.current;
     if (!el) return;
     if (open) {
       const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const onBackdrop = (e: MouseEvent) => {
+        if (e.target === el) handleClose();
+      };
+      el.addEventListener("click", onBackdrop);
       if (!el.open) el.showModal();
       return () => {
+        el.removeEventListener("click", onBackdrop);
         if (el.open) el.close();
         prev?.focus();
       };
@@ -59,6 +65,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
         { keys: ["WASD", "↑↓←→"], label: t("shortcutWalk") },
         { keys: ["Q", "R"], label: t("shortcutTurn") },
         { keys: ["O"], label: t("shortcutOrbit") },
+        { keys: ["P"], label: t("shortcutShove") },
       ],
     },
   ];
@@ -71,9 +78,6 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
       onCancel={(e) => {
         e.preventDefault();
         onClose();
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
       }}
     >
       <div className="shortcuts-card">

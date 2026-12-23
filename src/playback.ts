@@ -61,6 +61,19 @@ export class Playback {
     return `${activeId(this.live)}|${activeId(this.game?.players[1] ?? null)}`;
   }
 
+  /** Whether 1-player circular roda orbit navigation is active. */
+  get orbiting(): boolean {
+    return !!this.live?.nav.orbit;
+  }
+
+  /** Apply a horizontal chest shove (N) in 1-player mode so visitors can test live balance recovery. */
+  shove(force = 240): boolean {
+    if (!this.live || this.game) return false;
+    const angle = Math.random() * Math.PI * 2;
+    this.live.push(Math.cos(angle) * force, Math.sin(angle) * force);
+    return true;
+  }
+
   /** For useSyncExternalStore: called when the simulation starts, stops, or changes mode. */
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);

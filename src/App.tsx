@@ -64,6 +64,10 @@ function useKeyboard(playback: Playback, onEscape: () => void, onToggleShortcuts
         playback.sim?.toggleOrbit();
         return;
       }
+      if (lower === "p" && playback.liveMode === "ginga" && playing) {
+        playback.shove();
+        return;
+      }
       if (lower === "w" || e.key === "ArrowUp") {
         playback.sim?.setNav({ forward: 1 });
         return;
@@ -219,7 +223,7 @@ function Shell() {
           <kbd>{t("keySpace")}</kbd> {t("keyPlay")} · <kbd>H</kbd> {t("keySlowMo")} · <kbd>J</kbd> {t("keyJogo")} ·{" "}
           {!jogo && (
             <>
-              <kbd>1</kbd>–<kbd>{OFFERED.length}</kbd> {t("keyMoves")} · <kbd>WASD</kbd>/<kbd>Q</kbd><kbd>R</kbd> {t("keyWalk")} · <kbd>O</kbd> {t("keyOrbit")} ·{" "}
+              <kbd>1</kbd>–<kbd>{OFFERED.length}</kbd> {t("keyMoves")} · <kbd>WASD</kbd>/<kbd>Q</kbd><kbd>R</kbd> {t("keyWalk")} · <kbd>O</kbd> {t("keyOrbit")} · <kbd>P</kbd> {t("keyShove")} ·{" "}
             </>
           )}
           <kbd>C</kbd> {t("keyCamera")} · <kbd>M</kbd> {t("keyBerimbau")} · <kbd>?</kbd> {t("keyShortcuts")}

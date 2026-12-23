@@ -3,8 +3,9 @@ import { nextCameraView, type CameraView } from "./camera";
 import { fetchText } from "./data/load";
 import { loadTexts, type MovementText } from "./data/text";
 import { OFFERED, type Offered } from "./offered";
-import { DEFAULT_TOQUE, MAX_BPM, MIN_BPM, TOQUES } from "./music/toques";
-import { resolvePlayerMode, type PlayerMode } from "./sim/loader";
+import { MAX_BPM, MIN_BPM, TOQUES } from "./music/toques";
+import type { PlayerMode } from "./sim/loader";
+import { resolveUrlState } from "./urlState";
 
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25] as const;
 export const SLOW_SPEED = 0.5;
@@ -71,18 +72,21 @@ export const capoeiraMachine = setup({
   },
 }).createMachine({
   id: "capoeira",
-  context: {
-    texts: {},
-    topic: "ginga",
-    speed: 1,
-    normalSpeed: 1,
-    toque: DEFAULT_TOQUE.id,
-    bpm: DEFAULT_TOQUE.bpm,
-    music: false,
-    jogo: true,
-    playerMode: typeof location !== "undefined" ? resolvePlayerMode(location.search) : "early",
-    camera: "3/4",
-    cameraNonce: 0,
+  context: () => {
+    const initial = resolveUrlState(typeof location !== "undefined" ? location.search : "");
+    return {
+      texts: {},
+      topic: "ginga",
+      speed: 1,
+      normalSpeed: 1,
+      toque: initial.toque,
+      bpm: initial.bpm,
+      music: false,
+      jogo: initial.jogo,
+      playerMode: initial.playerMode,
+      camera: initial.camera,
+      cameraNonce: initial.cameraNonce,
+    };
   },
   invoke: {
     src: "loadTexts",

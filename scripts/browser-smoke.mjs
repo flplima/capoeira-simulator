@@ -182,11 +182,18 @@ async function main() {
     await page.keyboard.press("Escape");
     assert.equal(await page.locator(".app.info-closed").count(), 1, "Escape should close the info panel");
 
-    // Verify 1-player mode desktop move buttons & clicking a move updates the info topic.
+    // Verify 1-player mode desktop move buttons, Orbit + Shove controls, & clicking a move updates the info topic.
     await soloBtn.click();
     await page.locator(".moves button").first().waitFor({ state: "visible" });
     await assertCleanMoveButtons(page, "desktop-1280x768", { minWidth: 65, minHeight: 30 });
+    const orbitBtn = page.getByRole("button", { name: "Orbit" });
+    assert.equal(await orbitBtn.getAttribute("aria-pressed"), "false");
+    await orbitBtn.click();
+    assert.equal(await orbitBtn.getAttribute("aria-pressed"), "true");
+    await orbitBtn.click();
+    assert.equal(await orbitBtn.getAttribute("aria-pressed"), "false");
     await page.getByRole("button", { name: "Play", exact: true }).click();
+    await page.getByRole("button", { name: "Shove" }).click();
     await page.getByRole("button", { name: "Bênção" }).click();
     await page.getByRole("button", { name: "Pause", exact: true }).click();
     await page.getByRole("button", { name: "Open the info panel" }).click();

@@ -37,6 +37,7 @@ export function Controls({ playback }: { playback: Playback }) {
   const speed = CapoeiraContext.useSelector((s) => s.context.speed);
   const playing = CapoeiraContext.useSelector((s) => s.matches("playing"));
   const live = useSyncExternalStore(playback.subscribe, () => playback.liveMode);
+  const orbiting = useSyncExternalStore(playback.subscribe, () => playback.orbiting);
   // A move can be asked for while the body is gingando; the buttons wait for it to come back to the ginga.
   const ready = live === "ginga" && playing;
   const music = CapoeiraContext.useSelector((s) => s.context.music);
@@ -101,10 +102,11 @@ export function Controls({ playback }: { playback: Playback }) {
             </button>
           ))}
         </div>
-        {jogo && (
+        {jogo ? (
           <div className="segmented" role="group" aria-label={t("aiGroup")}>
             {PLAYER_MODES.map((mode: PlayerMode) => (
               <button
+                type="button"
                 key={mode}
                 aria-pressed={playerMode === mode}
                 disabled={!playback.sim}
@@ -118,6 +120,26 @@ export function Controls({ playback }: { playback: Playback }) {
                 {dict().aiLabels[mode]}
               </button>
             ))}
+          </div>
+        ) : (
+          <div className="segmented solo-actions" role="group" aria-label={t("soloActionsGroup")}>
+            <button
+              type="button"
+              aria-pressed={orbiting}
+              disabled={!playback.sim}
+              onClick={() => playback.sim?.toggleOrbit()}
+              title={t("orbitTitle")}
+            >
+              {t("orbitToggle")}
+            </button>
+            <button
+              type="button"
+              disabled={!ready}
+              onClick={() => playback.shove()}
+              title={t("shoveTitle")}
+            >
+              {t("shoveToggle")}
+            </button>
           </div>
         )}
         <label className="select toque" title={dict().toqueDescriptions[toque.id]}>

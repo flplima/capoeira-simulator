@@ -439,6 +439,11 @@ button.callout-pill:focus-visible,
   color: var(--text);
   background: rgba(255, 255, 255, 0.16);
 }
+.solo-actions button[aria-pressed="true"] {
+  color: #1a1408;
+  background: var(--accent);
+  border-color: transparent;
+}
 /* What the body can be asked to do: one row on wide screens, wrapping cleanly before labels collide. */
 .moves {
   display: grid;
