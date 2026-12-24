@@ -36,6 +36,8 @@ export const pt: Dictionary = {
   maneuverTitle: "{name}: {hint} ({key})",
   berimbauToggle: "♪ Berimbau",
   berimbauTitle: "Tocar o berimbau (M)",
+  toqueStripLabel: "Ritmo do berimbau {name} — alternar áudio",
+  toqueStripTitle: "Toque {name} ao vivo — clique para tocar ou silenciar o berimbau (M)",
   playersGroup: "Jogadores",
   soloToggle: "1 jogador",
   soloTitle: "Um corpo faz os golpes que você pede (J)",

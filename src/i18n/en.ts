@@ -35,6 +35,8 @@ export const en = {
   maneuverTitle: "{name}: {hint} ({key})",
   berimbauToggle: "♪ Berimbau",
   berimbauTitle: "Play the berimbau (M)",
+  toqueStripLabel: "{name} berimbau rhythm — toggle audio",
+  toqueStripTitle: "Live {name} toque pattern — click to play or mute the berimbau (M)",
   playersGroup: "Players",
   soloToggle: "1 player",
   soloTitle: "One body does the moves you ask for (J)",

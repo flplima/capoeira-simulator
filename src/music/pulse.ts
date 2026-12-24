@@ -35,3 +35,26 @@ export function toquePulse(toque: Toque, barPhase: number | null): BeatPulse {
   }
   return energy > 0.01 ? { energy, stroke } : { energy: 0, stroke: null };
 }
+
+/**
+ * Index into `toque.pattern` of the currently ringing stroke at `barPhase` ∈ [0, 1), or -1 during a rest/pause.
+ * Used by the live toque rhythm strip so DOM updates happen only when the active stroke index changes.
+ */
+export function activeStrokeIndex(toque: Toque, barPhase: number | null): number {
+  if (barPhase === null || !Number.isFinite(barPhase)) return -1;
+  const wrapped = ((barPhase % 1) + 1) % 1;
+  const beat = wrapped * BEATS_PER_BAR;
+  let bestIdx = -1;
+  let bestLevel = 0.08;
+  for (let i = 0; i < toque.pattern.length; i++) {
+    const event = toque.pattern[i];
+    const dt = (((beat - event.beat) % BEATS_PER_BAR) + BEATS_PER_BAR) % BEATS_PER_BAR;
+    const { gain, decay } = STROKE_STYLE[event.stroke];
+    const level = gain * Math.exp(-dt * decay);
+    if (level > bestLevel) {
+      bestLevel = level;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}

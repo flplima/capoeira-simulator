@@ -228,11 +228,19 @@ button.callout-pill:focus-visible,
   border-radius: 0 999px 999px 0;
 }
 
-.brand {
+.stage-top-left {
   position: absolute;
-  top: 18px;
-  left: 20px;
+  top: 16px;
+  left: 18px;
   right: 260px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+.brand {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -240,6 +248,72 @@ button.callout-pill:focus-visible,
   font-weight: 600;
   letter-spacing: 0.01em;
   pointer-events: none;
+}
+.toque-strip {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 2px 10px;
+  font-size: 11px;
+  background: var(--panel);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.toque-strip:hover {
+  background: rgba(60, 61, 68, 0.9);
+}
+.toque-strip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.toque-strip[aria-pressed="true"] {
+  border-color: rgba(224, 168, 46, 0.45);
+}
+.toque-strip-name {
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+.toque-strip-notes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.stroke-pill {
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.04);
+  transition: background-color 80ms ease-out, color 80ms ease-out, transform 80ms ease-out;
+}
+.stroke-pausa {
+  opacity: 0.45;
+}
+.toque-strip[data-stroke="0"] .stroke-i-0,
+.toque-strip[data-stroke="1"] .stroke-i-1,
+.toque-strip[data-stroke="2"] .stroke-i-2,
+.toque-strip[data-stroke="3"] .stroke-i-3,
+.toque-strip[data-stroke="4"] .stroke-i-4 {
+  color: #1a1408;
+  background: var(--accent);
+  transform: scale(1.06);
+}
+.toque-strip[data-stroke="0"] .stroke-i-0.stroke-chiado,
+.toque-strip[data-stroke="1"] .stroke-i-1.stroke-chiado {
+  background: #9e8650;
+  color: #141518;
+}
+.toque-strip[data-stroke="2"] .stroke-i-2.stroke-ding,
+.toque-strip[data-stroke="3"] .stroke-i-3.stroke-ding {
+  background: #f4cf6a;
 }
 .brand .muted {
   color: var(--muted);
@@ -555,10 +629,13 @@ kbd {
 
 /* Phones and small tablets: the stage on top, the dock below; the info panel opens over the dock. */
 @media (max-width: 900px), (max-height: 520px) {
-  .brand {
-    top: 58px;
+  .stage-top-left {
+    top: 62px;
     left: 14px;
     right: 14px;
+    gap: 6px;
+  }
+  .brand {
     row-gap: 2px;
   }
   .brand .muted {
@@ -597,6 +674,13 @@ kbd {
   .info h1 {
     font-size: 20px;
   }
+  .toque-strip-name {
+    display: none;
+  }
+  .toque-strip {
+    min-height: 26px;
+    padding: 2px 8px;
+  }
   .controls button,
   .select select,
   .info-toggle,
@@ -609,6 +693,13 @@ kbd {
   }
   .shortcuts-toggle {
     min-width: 44px;
+  }
+  .toque-strip-name {
+    display: none;
+  }
+  .toque-strip {
+    min-height: 26px;
+    padding: 2px 8px;
   }
   .controls button,
   .controls .moves button {

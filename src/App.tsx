@@ -10,6 +10,7 @@ import { Info } from "./components/Info";
 import { LanguageSwitch } from "./components/LanguageSwitch";
 import { MoveCallout } from "./components/MoveCallout";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
+import { ToqueStrip } from "./components/ToqueStrip";
 import { dict, t, useLang } from "./i18n/lang";
 import { berimbau } from "./music/berimbau";
 import { useBerimbau } from "./music/useBerimbau";
@@ -123,6 +124,7 @@ function useKeyboard(playback: Playback, onEscape: () => void, onToggleShortcuts
 function Shell() {
   const [playback] = useState(() => new Playback());
   const markRef = useRef<HTMLSpanElement>(null);
+  const stripRef = useRef<HTMLButtonElement>(null);
   const sim = useSyncExternalStore(playback.subscribe, () => playback.sim);
   const error = useSyncExternalStore(playback.subscribe, () => playback.error);
   // The info panel starts open beside the stage on a laptop, closed on a phone where it covers the controls.
@@ -169,17 +171,20 @@ function Shell() {
   return (
     <div className={`app ${infoOpen ? "info-open" : "info-closed"}`}>
       <div className="stage">
-        <Stage playback={playback} markRef={markRef} />
-        <header className="brand">
-          <span ref={markRef} className="mark" aria-hidden />
-          Capoeira{" "}
-          <span className="muted">
-            <span className="brand-sep" aria-hidden>
-              ·{" "}
+        <Stage playback={playback} markRef={markRef} stripRef={stripRef} />
+        <div className="stage-top-left">
+          <header className="brand">
+            <span ref={markRef} className="mark" aria-hidden />
+            Capoeira{" "}
+            <span className="muted">
+              <span className="brand-sep" aria-hidden>
+                ·{" "}
+              </span>
+              {t("brandSubtitle")}
             </span>
-            {t("brandSubtitle")}
-          </span>
-        </header>
+          </header>
+          <ToqueStrip stripRef={stripRef} />
+        </div>
         <div className="stage-actions">
           <LanguageSwitch />
           <button

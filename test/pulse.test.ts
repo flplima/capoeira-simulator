@@ -1,7 +1,7 @@
 import { createActor } from "xstate";
 import { describe, expect, it } from "vitest";
 import { capoeiraMachine, SLOW_SPEED } from "../src/machine";
-import { toquePulse } from "../src/music/pulse";
+import { activeStrokeIndex, toquePulse } from "../src/music/pulse";
 import { BEATS_PER_BAR, TOQUES } from "../src/music/toques";
 
 describe("toquePulse", () => {
@@ -41,6 +41,25 @@ describe("toquePulse", () => {
     const neg = toquePulse(angola, -3 / BEATS_PER_BAR);
     expect(wrapped.energy).toBeCloseTo(1, 5);
     expect(neg.energy).toBeCloseTo(1, 5);
+  });
+});
+
+describe("activeStrokeIndex", () => {
+  const angola = TOQUES.find((q) => q.id === "angola")!;
+  const saoBentoGrande = TOQUES.find((q) => q.id === "sao-bento-grande")!;
+
+  it("returns -1 when phase is null, non-finite, or in a quiet rest", () => {
+    expect(activeStrokeIndex(angola, null)).toBe(-1);
+    expect(activeStrokeIndex(angola, Number.NaN)).toBe(-1);
+    expect(activeStrokeIndex(angola, 3.75 / BEATS_PER_BAR)).toBe(-1);
+  });
+
+  it("identifies each stroke index in the bar across Angola and São Bento Grande", () => {
+    expect(activeStrokeIndex(angola, 0 / BEATS_PER_BAR)).toBe(0);
+    expect(activeStrokeIndex(angola, 0.5 / BEATS_PER_BAR)).toBe(1);
+    expect(activeStrokeIndex(angola, 1 / BEATS_PER_BAR)).toBe(2);
+    expect(activeStrokeIndex(angola, 2 / BEATS_PER_BAR)).toBe(3);
+    expect(activeStrokeIndex(saoBentoGrande, 3 / BEATS_PER_BAR)).toBe(4);
   });
 });
 

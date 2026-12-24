@@ -134,9 +134,14 @@ async function main() {
     const canvasBox = await page.locator("canvas").boundingBox();
     assert.ok(canvasBox && canvasBox.width > 200 && canvasBox.height > 200, "3D canvas did not render");
 
-    // Verify live toque-synced beat pulse updates brand .mark without waiting long.
+    // Verify live toque-synced beat pulse updates brand .mark and toque rhythm strip without waiting long.
     const markBeat = await page.locator(".mark").evaluate((el) => getComputedStyle(el).getPropertyValue("--beat").trim());
     assert.ok(markBeat !== "", "brand .mark should receive --beat pulse property");
+    const stripNotes = await page.locator(".toque-strip .stroke-pill").count();
+    assert.equal(stripNotes, 5, "default São Bento Pequeno toque strip should show 4 strokes + pausa");
+    const stripBox = await page.locator(".toque-strip").boundingBox();
+    const actionsBox = await page.locator(".stage-actions").boundingBox();
+    assert.ok(stripBox && actionsBox && stripBox.x + stripBox.width <= actionsBox.x + 1, "toque strip overlaps stage actions");
 
     // Pause simulation after verifying live physics started so SwiftShader WebGL stays fast during UI assertions.
     await page.getByRole("button", { name: "Pause" }).click();
@@ -235,6 +240,14 @@ async function main() {
     await assertCleanMoveButtons(mpage, "mobile-390x844", { minWidth: 85, minHeight: 44 });
     const mobCtrlBox = await mpage.locator(".stage-controls").boundingBox();
     const mobStageBox = await mpage.locator(".stage").boundingBox();
+    const mobStripBox = await mpage.locator(".toque-strip").boundingBox();
+    const mobActionsBox = await mpage.locator(".stage-actions").boundingBox();
+    const stripOverlapsActions =
+      mobStripBox &&
+      mobActionsBox &&
+      Math.min(mobStripBox.x + mobStripBox.width, mobActionsBox.x + mobActionsBox.width) > Math.max(mobStripBox.x, mobActionsBox.x) + 1 &&
+      Math.min(mobStripBox.y + mobStripBox.height, mobActionsBox.y + mobActionsBox.height) > Math.max(mobStripBox.y, mobActionsBox.y) + 1;
+    assert.ok(mobStripBox && mobActionsBox && !stripOverlapsActions, "toque strip overlaps mobile stage actions");
     assert.ok(mobCtrlBox && mobStageBox && mobCtrlBox.x >= mobStageBox.x - 1 && mobCtrlBox.x + mobCtrlBox.width <= mobStageBox.x + mobStageBox.width + 1, "stage controls overflow mobile stage");
 
     await mpage.setViewportSize({ width: 844, height: 390 });

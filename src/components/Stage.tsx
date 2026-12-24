@@ -10,7 +10,7 @@ import { Jogo } from "../sim/jogo";
 import { loadJogoConfig, loadLive } from "../sim/loader";
 import { LiveGinga } from "../sim/simulation";
 import { berimbau } from "../music/berimbau";
-import { toquePulse } from "../music/pulse";
+import { activeStrokeIndex, toquePulse } from "../music/pulse";
 import { DEFAULT_TOQUE, TOQUES, type Stroke } from "../music/toques";
 import { buildRig, type Rig } from "../rig/rig";
 import { Markers } from "../physics/markers";
@@ -189,7 +189,15 @@ function Lens() {
   return null;
 }
 
-function Roda({ playback, markRef }: { playback: Playback; markRef: RefObject<HTMLSpanElement | null> }) {
+function Roda({
+  playback,
+  markRef,
+  stripRef,
+}: {
+  playback: Playback;
+  markRef: RefObject<HTMLSpanElement | null>;
+  stripRef: RefObject<HTMLButtonElement | null>;
+}) {
   const toqueId = CapoeiraContext.useSelector((s) => s.context.toque);
   const playing = CapoeiraContext.useSelector((s) => s.matches("playing"));
   const music = CapoeiraContext.useSelector((s) => s.context.music);
@@ -202,6 +210,7 @@ function Roda({ playback, markRef }: { playback: Playback; markRef: RefObject<HT
   const ringMatRef = useRef<MeshBasicMaterial>(null);
   const glowMatRef = useRef<MeshBasicMaterial>(null);
   const lastBeatRef = useRef(-1);
+  const lastStrokeRef = useRef(-2);
 
   useEffect(() => {
     stateRef.current = {
@@ -213,10 +222,12 @@ function Roda({ playback, markRef }: { playback: Playback; markRef: RefObject<HT
 
   useEffect(() => {
     const el = markRef.current;
+    const strip = stripRef.current;
     return () => {
       el?.style.removeProperty("--beat");
+      if (strip) strip.dataset.stroke = "-1";
     };
-  }, [markRef]);
+  }, [markRef, stripRef]);
 
   useFrame(() => {
     const { toque, playing: isPlaying, music: musicOn } = stateRef.current;
@@ -240,6 +251,12 @@ function Roda({ playback, markRef }: { playback: Playback; markRef: RefObject<HT
     if (el && Math.abs(level - lastBeatRef.current) > 0.005) {
       lastBeatRef.current = level;
       el.style.setProperty("--beat", level.toFixed(3));
+    }
+    const strip = stripRef.current;
+    const strokeIdx = activeStrokeIndex(toque, phase);
+    if (strip && strokeIdx !== lastStrokeRef.current) {
+      lastStrokeRef.current = strokeIdx;
+      strip.dataset.stroke = String(strokeIdx);
     }
   });
 
@@ -265,7 +282,15 @@ function Roda({ playback, markRef }: { playback: Playback; markRef: RefObject<HT
   );
 }
 
-export function Stage({ playback, markRef }: { playback: Playback; markRef: RefObject<HTMLSpanElement | null> }) {
+export function Stage({
+  playback,
+  markRef,
+  stripRef,
+}: {
+  playback: Playback;
+  markRef: RefObject<HTMLSpanElement | null>;
+  stripRef: RefObject<HTMLButtonElement | null>;
+}) {
   const rig = useMemo(() => buildRig(), []);
   const partnerRig = useMemo(() => buildRig(PARTNER_PAINT), []);
   const markers = useMemo(() => new Markers(rig), [rig]);
@@ -280,7 +305,7 @@ export function Stage({ playback, markRef }: { playback: Playback; markRef: RefO
       <hemisphereLight args={["#f3efe6", "#26262b", 1.1]} />
       <directionalLight position={[3, 6, 4]} intensity={2.2} />
       <directionalLight position={[-4, 3, -3]} intensity={0.6} color="#b9c4ff" />
-      <Roda playback={playback} markRef={markRef} />
+      <Roda playback={playback} markRef={markRef} stripRef={stripRef} />
       {/* 25 cm cells, 1 m sections. */}
       <Grid
         position={[0, 0.001, 0]}
