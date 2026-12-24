@@ -18,6 +18,7 @@ export const pt: Dictionary = {
   keyOrbit: "orbitar",
   keyShove: "empurrar",
   keyCamera: "câmera",
+  keyGuides: "guias",
   keyBerimbau: "berimbau",
   keyShortcuts: "atalhos",
 
@@ -53,6 +54,8 @@ export const pt: Dictionary = {
     early: "IA treinada que lê o golpe antes de o pé subir (padrão)",
   },
   cameraGroup: "Ângulo da câmera",
+  guidesToggle: "Guias",
+  guidesTitle: "Mostrar ou esconder guias de física no chão: triângulo da ginga, centro de massa e polígono de apoio (G)",
   cameraLabels: { "3/4": "3/4", side: "Lado", top: "Topo" },
   cameraTitles: {
     "3/4": "Visão 3/4 padrão — clique de novo para centralizar (C)",
@@ -109,6 +112,7 @@ export const pt: Dictionary = {
   shortcutBerimbau: "Ligar ou desligar o berimbau",
   shortcutJogo: "Alternar 1 jogador / Jogo",
   shortcutCamera: "Trocar câmera (3/4, Lado, Topo)",
+  shortcutGuides: "Mostrar ou esconder guias de física",
   shortcutHelp: "Abrir ou fechar esta janela",
   shortcutEscape: "Fechar janela ou painel de informações",
   shortcutMoves: "Pedir um golpe ou movimento",

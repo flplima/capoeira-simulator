@@ -34,6 +34,8 @@ interface Context {
   /** Active camera preset on the 3D stage, and a counter that increments on each preset/reset request. */
   camera: CameraView;
   cameraNonce: number;
+  /** Whether floor physics guides (ginga triangle, limb plumb lines, CoM & support polygon) are visible. */
+  guides: boolean;
 }
 
 type Event =
@@ -50,7 +52,8 @@ type Event =
   | { type: "TOGGLE_JOGO" }
   | { type: "SET_PLAYER_MODE"; mode: PlayerMode }
   | { type: "SET_CAMERA"; view: CameraView }
-  | { type: "CYCLE_CAMERA" };
+  | { type: "CYCLE_CAMERA" }
+  | { type: "TOGGLE_GUIDES" };
 
 /** Commands for the animation loop, which owns the simulation. */
 export type Emitted = { type: "step" };
@@ -86,6 +89,7 @@ export const capoeiraMachine = setup({
       playerMode: initial.playerMode,
       camera: initial.camera,
       cameraNonce: initial.cameraNonce,
+      guides: initial.guides,
     };
   },
   invoke: {
@@ -142,6 +146,7 @@ export const capoeiraMachine = setup({
         cameraNonce: ({ context }) => context.cameraNonce + 1,
       }),
     },
+    TOGGLE_GUIDES: { actions: assign({ guides: ({ context }) => !context.guides }) },
     // Stepping is for studying a single moment, so it pauses.
     STEP: { target: ".paused", actions: emit({ type: "step" } as const) },
   },

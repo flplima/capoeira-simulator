@@ -33,7 +33,19 @@ const SIMULATION = `${import.meta.env.BASE_URL}data/sim/ginga/`;
 const PARTNER_PAINT = { corda: "#3f7fd0" };
 
 /** Loads the live simulation and drives the rig from it every frame, in step with the machine. */
-function Capoeirista({ playback, rig, partnerRig, markers }: { playback: Playback; rig: Rig; partnerRig: Rig; markers: Markers }) {
+function Capoeirista({
+  playback,
+  rig,
+  partnerRig,
+  markers,
+  partnerMarkers,
+}: {
+  playback: Playback;
+  rig: Rig;
+  partnerRig: Rig;
+  markers: Markers;
+  partnerMarkers: Markers;
+}) {
   const actor = CapoeiraContext.useActorRef();
   const speed = CapoeiraContext.useSelector((s) => s.context.speed);
   const playing = CapoeiraContext.useSelector((s) => s.matches("playing"));
@@ -106,8 +118,11 @@ function Capoeirista({ playback, rig, partnerRig, markers }: { playback: Playbac
     // The policy and the physics run live; the music's bar keeps the ginga on the beat.
     (playback.jogo ?? playback.sim).update(Math.min(delta, 0.1), bpmRef.current, berimbau.barPhase());
     playback.sim.apply(rig);
-    playback.jogo?.players[1].apply(partnerRig);
     markers.observe();
+    if (playback.jogo) {
+      playback.jogo.players[1].apply(partnerRig);
+      partnerMarkers.observe();
+    }
   });
   return (
     <>
@@ -254,8 +269,10 @@ export function Stage({ playback, markRef }: { playback: Playback; markRef: RefO
   const rig = useMemo(() => buildRig(), []);
   const partnerRig = useMemo(() => buildRig(PARTNER_PAINT), []);
   const markers = useMemo(() => new Markers(rig), [rig]);
+  const partnerMarkers = useMemo(() => new Markers(partnerRig), [partnerRig]);
   const sim = useSyncExternalStore(playback.subscribe, () => playback.sim);
   const jogo = useSyncExternalStore(playback.subscribe, () => playback.jogo);
+  const guides = CapoeiraContext.useSelector((s) => s.context.guides);
   return (
     <Canvas camera={{ position: [2.2, 1.3, 3.6], fov: 36 }} dpr={[1, 2]}>
       <color attach="background" args={["#141518"]} />
@@ -278,9 +295,10 @@ export function Stage({ playback, markRef }: { playback: Playback; markRef: RefO
         fadeStrength={1.4}
       />
       <ContactShadows position={[0, 0.001, 0]} scale={10} blur={2.2} opacity={0.65} far={2.5} resolution={512} />
-      <Capoeirista playback={playback} rig={rig} partnerRig={partnerRig} markers={markers} />
-      {sim && <FloorTriangle points={sim.triangle} markers={markers} placement={() => sim.placement} />}
-      {sim && <FloorMarkers rig={rig} markers={markers} />}
+      <Capoeirista playback={playback} rig={rig} partnerRig={partnerRig} markers={markers} partnerMarkers={partnerMarkers} />
+      {sim && guides && <FloorTriangle points={sim.triangle} markers={markers} placement={() => sim.placement} />}
+      {sim && guides && <FloorMarkers rig={rig} markers={markers} />}
+      {jogo && guides && <FloorMarkers rig={partnerRig} markers={partnerMarkers} />}
       <OrbitControls
         makeDefault
         target={[0, TARGET_Y, 0]}

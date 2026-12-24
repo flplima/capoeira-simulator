@@ -17,6 +17,7 @@ export const en = {
   keyOrbit: "orbit",
   keyShove: "shove",
   keyCamera: "camera",
+  keyGuides: "guides",
   keyBerimbau: "berimbau",
   keyShortcuts: "shortcuts",
 
@@ -52,6 +53,8 @@ export const en = {
     early: "Trained players that read kick wind-ups early (default)",
   },
   cameraGroup: "Camera angle",
+  guidesToggle: "Guides",
+  guidesTitle: "Show or hide floor physics guides: ginga triangle, centre of mass & support polygon (G)",
   cameraLabels: { "3/4": "3/4", side: "Side", top: "Top" },
   cameraTitles: {
     "3/4": "Default 3/4 view — click again to reset (C)",
@@ -108,6 +111,7 @@ export const en = {
   shortcutBerimbau: "Toggle berimbau music",
   shortcutJogo: "Switch 1 player / Jogo",
   shortcutCamera: "Cycle camera (3/4, Side, Top)",
+  shortcutGuides: "Toggle floor physics guides",
   shortcutHelp: "Open or close this dialog",
   shortcutEscape: "Close dialog or info panel",
   shortcutMoves: "Request a move or maneuver",

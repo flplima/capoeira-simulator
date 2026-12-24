@@ -54,6 +54,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
       rows: [
         { keys: ["J"], label: t("shortcutJogo") },
         { keys: ["C"], label: t("shortcutCamera") },
+        { keys: ["G"], label: t("shortcutGuides") },
         { keys: ["?"], label: t("shortcutHelp") },
         { keys: ["Esc"], label: t("shortcutEscape") },
       ],

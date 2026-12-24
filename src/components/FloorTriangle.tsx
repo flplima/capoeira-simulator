@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
   BufferAttribute,
@@ -61,8 +61,22 @@ export function FloorTriangle({
       }
       return { x, z, ring, fill };
     });
-    return { group, corners };
+    return { group, outline, corners };
   }, [points]);
+
+  useEffect(
+    () => () => {
+      scene.outline.geometry.dispose();
+      (scene.outline.material as LineDashedMaterial).dispose();
+      for (const { ring, fill } of scene.corners) {
+        ring.geometry.dispose();
+        (ring.material as MeshBasicMaterial).dispose();
+        fill.geometry.dispose();
+        (fill.material as MeshBasicMaterial).dispose();
+      }
+    },
+    [scene],
+  );
 
   useFrame(() => {
     const [px, pz, yaw] = placement?.() ?? [0, 0, 0];

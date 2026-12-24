@@ -14,6 +14,7 @@ import { dict, t, useLang } from "./i18n/lang";
 import { berimbau } from "./music/berimbau";
 import { useBerimbau } from "./music/useBerimbau";
 import { ask, OFFERED, offeredForKey } from "./offered";
+import { syncUrlState } from "./urlState";
 
 /** Phones and small tablets; keep in step with the compact media query in styles.css. */
 const COMPACT_LAYOUT = "(max-width: 900px), (max-height: 520px)";
@@ -25,6 +26,7 @@ const KEYS: Record<string, EventFromLogic<typeof capoeiraMachine>> = {
   m: { type: "TOGGLE_MUSIC" },
   j: { type: "TOGGLE_JOGO" },
   c: { type: "CYCLE_CAMERA" },
+  g: { type: "TOGGLE_GUIDES" },
   "-": { type: "SLOWER" },
   "=": { type: "FASTER" },
   "+": { type: "FASTER" },
@@ -137,7 +139,14 @@ function Shell() {
   const lang = useLang();
   const actor = CapoeiraContext.useActorRef();
   const jogo = CapoeiraContext.useSelector((s) => s.context.jogo);
+  const playerMode = CapoeiraContext.useSelector((s) => s.context.playerMode);
+  const toque = CapoeiraContext.useSelector((s) => s.context.toque);
+  const bpm = CapoeiraContext.useSelector((s) => s.context.bpm);
   const cameraView = CapoeiraContext.useSelector((s) => s.context.camera);
+  const guides = CapoeiraContext.useSelector((s) => s.context.guides);
+  useEffect(() => {
+    syncUrlState({ jogo, playerMode, toque, bpm, camera: cameraView, guides });
+  }, [jogo, playerMode, toque, bpm, cameraView, guides]);
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
   const toggleShortcuts = useCallback(() => setShortcutsOpen((open) => !open), []);
   const handleEscape = useCallback(() => {
@@ -190,18 +199,29 @@ function Shell() {
         </div>
         <div className="stage-bottom">
           <MoveCallout playback={playback} onInspect={inspectTopic} />
-          <div className="segmented camera-switch" role="group" aria-label={t("cameraGroup")}>
-            {CAMERA_VIEWS.map((view) => (
-              <button
-                key={view}
-                type="button"
-                aria-pressed={cameraView === view}
-                onClick={() => actor.send({ type: "SET_CAMERA", view })}
-                title={dict().cameraTitles[view]}
-              >
-                {dict().cameraLabels[view]}
-              </button>
-            ))}
+          <div className="stage-controls">
+            <button
+              type="button"
+              className="guides-toggle"
+              aria-pressed={guides}
+              onClick={() => actor.send({ type: "TOGGLE_GUIDES" })}
+              title={t("guidesTitle")}
+            >
+              {t("guidesToggle")}
+            </button>
+            <div className="segmented camera-switch" role="group" aria-label={t("cameraGroup")}>
+              {CAMERA_VIEWS.map((view) => (
+                <button
+                  key={view}
+                  type="button"
+                  aria-pressed={cameraView === view}
+                  onClick={() => actor.send({ type: "SET_CAMERA", view })}
+                  title={dict().cameraTitles[view]}
+                >
+                  {dict().cameraLabels[view]}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
         {!sim && !error && (
@@ -226,7 +246,7 @@ function Shell() {
               <kbd>1</kbd>–<kbd>{OFFERED.length}</kbd> {t("keyMoves")} · <kbd>WASD</kbd>/<kbd>Q</kbd><kbd>R</kbd> {t("keyWalk")} · <kbd>O</kbd> {t("keyOrbit")} · <kbd>P</kbd> {t("keyShove")} ·{" "}
             </>
           )}
-          <kbd>C</kbd> {t("keyCamera")} · <kbd>M</kbd> {t("keyBerimbau")} · <kbd>?</kbd> {t("keyShortcuts")}
+          <kbd>C</kbd> {t("keyCamera")} · <kbd>G</kbd> {t("keyGuides")} · <kbd>M</kbd> {t("keyBerimbau")} · <kbd>?</kbd> {t("keyShortcuts")}
         </p>
       </div>
       <ShortcutsDialog open={shortcutsOpen} onClose={closeShortcuts} />

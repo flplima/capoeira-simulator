@@ -175,6 +175,35 @@ button.callout-pill:focus-visible,
 .callout-pill.player-1 .corda-dot {
   background: #3f7fd0;
 }
+.stage-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.guides-toggle {
+  pointer-events: auto;
+  min-height: 32px;
+  padding: 0 11px;
+  font-size: 12px;
+  background: var(--panel);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.guides-toggle[aria-pressed="true"] {
+  color: var(--text);
+  border-color: rgba(224, 168, 46, 0.45);
+}
+.guides-toggle:hover {
+  background: rgba(60, 61, 68, 0.9);
+}
+.guides-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 .camera-switch {
   pointer-events: auto;
   flex-shrink: 0;
@@ -573,6 +602,7 @@ kbd {
   .info-toggle,
   .shortcuts-toggle,
   .lang-switch button,
+  .guides-toggle,
   .camera-switch button,
   .tabs button {
     min-height: 44px;

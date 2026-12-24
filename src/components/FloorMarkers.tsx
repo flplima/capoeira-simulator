@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
   BufferAttribute,
@@ -70,6 +70,26 @@ export function FloorMarkers({ rig, markers }: { rig: Rig; markers: Markers }) {
     group.add(comLine, comMark, support);
     return { group, limbs, comLine, comMark, support };
   }, [markers]);
+
+  useEffect(
+    () => () => {
+      for (const { line, ring, dot } of scene.limbs) {
+        line.geometry.dispose();
+        (line.material as LineDashedMaterial).dispose();
+        ring.geometry.dispose();
+        (ring.material as MeshBasicMaterial).dispose();
+        dot.geometry.dispose();
+        (dot.material as MeshBasicMaterial).dispose();
+      }
+      scene.comLine.geometry.dispose();
+      (scene.comLine.material as LineDashedMaterial).dispose();
+      scene.comMark.geometry.dispose();
+      (scene.comMark.material as MeshBasicMaterial).dispose();
+      scene.support.geometry.dispose();
+      (scene.support.material as LineBasicMaterial).dispose();
+    },
+    [scene],
+  );
 
   useFrame(() => {
     // Markers live in the rig's local space, which is the world here.

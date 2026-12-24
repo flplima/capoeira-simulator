@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { CapoeiraContext } from "../context";
 import type { Playback } from "../playback";
 import { MANEUVER_NAMES, MOVE_NAMES } from "../sim/types";
-import { PLAYER_MODES, syncPlayerModeUrl, type PlayerMode } from "../sim/loader";
+import { PLAYER_MODES, type PlayerMode } from "../sim/loader";
 import { ask, OFFERED, type Offered } from "../offered";
 import { SLOW_SPEED, SPEEDS } from "../machine";
 import { decimal, dict, t, useLang } from "../i18n/lang";
@@ -112,7 +112,6 @@ export function Controls({ playback }: { playback: Playback }) {
                 disabled={!playback.sim}
                 onClick={() => {
                   if (playerMode === mode) return;
-                  syncPlayerModeUrl(mode);
                   send({ type: "SET_PLAYER_MODE", mode });
                 }}
                 title={dict().aiTitles[mode]}
