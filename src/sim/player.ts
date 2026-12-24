@@ -86,14 +86,16 @@ export class ScriptedPlayer {
     const { me } = this;
     const s = this.sense.observe();
     Object.assign(me.nav, { forward: 0, side: 0, turn: 0 });
-    this.still += me.controlDt;
+    const inGinga = me.mode === "ginga" && me.network === "ginga";
+    this.still = inGinga ? this.still + me.controlDt : 0;
     if (!s[HIPS + 6] || (me.mode !== "ginga" && me.mode !== "waiting")) return;
     const hips = (me.data.qpos as Float64Array)[1];
+    const otherUp = s[HIPS + 1] + hips > DOWN;
     const raised = (height: number, near = NEAR) => SIDES.find((_, i) => s[FEET[i] + 6] && s[FEET[i] + 1] + hips > height && Math.hypot(s[FEET[i]], s[FEET[i] + 2]) < near);
     this.turns.watch(s, hips);
     // With a tell (tell.ts), a kick of the other is seen in its wind-up, before its foot leaves the floor: two kicks
     // started together met in the air and toppled both bodies (6 of the 9 kicks that fell in 30 jogos at 120 bpm).
-    if (raised(FOOT_LEAVES) || (this.tell && told(this.tell, s))) {
+    if (otherUp && (raised(FOOT_LEAVES) || (this.tell && told(this.tell, s)))) {
       // The other kicks: it is its turn. A kick of the player's own still waiting for its moment is given up.
       this.nextKick = Math.max(this.nextKick, me.time + TURN[0] + TURN[1] * this.random());
       if (me.pending && !this.moves.dodges.includes(me.pending.move)) {
@@ -101,14 +103,14 @@ export class ScriptedPlayer {
         me.notify();
       }
     }
-    const foot = raised(FOOT_UP);
+    const foot = otherUp ? raised(FOOT_UP) : undefined;
     if (foot) {
       // The player dodges at once: with an esquiva where one stands from this moment of the ginga, to the side of
       // the leg that kicks if it can (the kick passes over it there), else by ducking where it is.
       if (me.mode === "ginga" && this.rested && (requestNow(me, this.moves.dodges, foot) || duck(me))) this.dodges++;
       return;
     }
-    if (me.mode !== "ginga") return;
+    if (!inGinga) return;
     const distance = Math.hypot(s[HIPS], s[HIPS + 2]);
     // Where the other is from the way the player's triangle points: the hips swing with the ginga.
     const q = me.data.qpos as Float64Array;
@@ -124,7 +126,7 @@ export class ScriptedPlayer {
     } else if (!this.placed) {
       if (this.rested) Object.assign(me.nav, { forward: clamp(WALK * (distance - this.apart)), turn: clamp(TURN_GAIN * bearing) });
       this.still = 0;
-    } else if (me.time >= this.nextKick && this.still >= STILL && this.rested && s[HIPS + 1] + hips > DOWN && this.turns.mine(me.time)) {
+    } else if (me.time >= this.nextKick && this.still >= STILL && this.rested && otherUp && this.turns.mine(me.time)) {
       const kick = this.moves.kicks[Math.floor(this.random() * this.moves.kicks.length)];
       if (me.request(kick)) {
         this.kicks++;
